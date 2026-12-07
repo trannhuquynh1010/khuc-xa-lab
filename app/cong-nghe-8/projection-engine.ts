@@ -12,6 +12,8 @@ const BODY = 0xdbe7f6;
 const PLANE_COLORS = { front: 0xbfe8c8, top: 0xcfe0ff, left: 0xffe1c7 };
 const VIEW_COLORS = { front: 0xc42d21, top: 0x2457c5, left: 0xd77a00 };
 const DIM_COLOR = 0x0f5b52;
+// hướng nhìn của góc "Xoay 3D" (từ trước – trái – trên), dùng cho hình 3D ở góc trống của bản vẽ
+const ISO_DIR = new THREE.Vector3(-0.62, 0.48, 0.62).normalize();
 
 // mm (x phải, y ra sau, z lên) -> three (X, Y lên, Z hướng về người xem phía trước)
 const MM_TO_THREE = new THREE.Matrix4().set(1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1);
@@ -148,6 +150,10 @@ export class ProjectionEngine {
   private objectGroup = new THREE.Group();
   private planesGroup = new THREE.Group();
   private arrowsGroup = new THREE.Group();
+  /** Bản sao vật thể nhìn theo hướng 3D, đặt ở góc trống khi các mặt phẳng chiếu đã mở ra. */
+  private isoGroup = new THREE.Group();
+  private isoMeshMats: THREE.MeshLambertMaterial[] = [];
+  private isoLineMats: LineMaterial[] = [];
   private p2 = new THREE.Group();
   private p3 = new THREE.Group();
   private hiddenLines: LineSegments2 | null = null;
@@ -187,7 +193,7 @@ export class ProjectionEngine {
     fill.position.set(1, -0.3, 0.4);
     this.scene.add(fill);
 
-    this.root.add(this.objectGroup, this.planesGroup, this.arrowsGroup);
+    this.root.add(this.objectGroup, this.planesGroup, this.arrowsGroup, this.isoGroup);
     this.scene.add(this.root);
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
@@ -260,6 +266,8 @@ export class ProjectionEngine {
     this.clearGroup(this.objectGroup); this.objectGroup.clear();
     this.clearGroup(this.planesGroup); this.planesGroup.clear();
     this.clearGroup(this.arrowsGroup); this.arrowsGroup.clear();
+    this.clearGroup(this.isoGroup); this.isoGroup.clear();
+    this.isoMeshMats = []; this.isoLineMats = [];
     this.allLineMaterials.clear();
     this.bodyMaterials = []; this.edgeMaterials = [];
 
@@ -321,6 +329,7 @@ export class ProjectionEngine {
     this.objectGroup.add(objDims);
 
     this.buildPlanes(model);
+    this.buildIsoCorner(model, center);
     this.buildArrows();
     this.setUnfoldImmediate(this.unfold);
     this.setPlanes(this.showPlanes);
@@ -425,6 +434,104 @@ export class ProjectionEngine {
     for (const g of this.dimGroups) g.visible = on;
   }
 
+  /**
+   * Hình 3D của vật thể ở góc dưới bên phải – góc còn trống khi đã mở 3 mặt phẳng chiếu –
+   * để học sinh nhìn cùng lúc vật thể và ba hình chiếu của nó.
+   */
+  private buildIsoCorner(model: ProjectionModel, center: THREE.Matrix4) {
+    const { L, D, H, g, m } = this.dims;
+    const inner = new THREE.Group();
+    const edges: number[] = [];
+    for (const part of model.parts) {
+      const geo = partGeometry(part);
+      geo.applyMatrix4(center);
+      geo.computeVertexNormals();
+      const mat = new THREE.MeshLambertMaterial({ color: BODY, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, transparent: true, opacity: 0 });
+      this.isoMeshMats.push(mat);
+      inner.add(new THREE.Mesh(geo, mat));
+      const e = new THREE.EdgesGeometry(geo, 20);
+      edges.push(...(e.attributes.position.array as Float32Array));
+      e.dispose();
+    }
+    // đường bao của mặt trụ, mặt nón theo hướng nhìn cố định
+    const look = ISO_DIR.clone().negate();
+    for (const c of this.rounds) {
+      const u = c.b.clone().sub(c.a).normalize();
+      const n = u.clone().cross(look);
+      if (n.length() < 0.02) continue;
+      n.normalize().multiplyScalar(c.r);
+      for (const s of [1, -1]) {
+        const p = c.a.clone().addScaledVector(n, s);
+        const q = c.cone ? c.b.clone() : c.b.clone().addScaledVector(n, s);
+        edges.push(p.x, p.y, p.z, q.x, q.y, q.z);
+      }
+    }
+    const lines = fatLines(edges, INK, 2);
+    const lm = this.track(lines.material as LineMaterial);
+    lm.transparent = true; lm.opacity = 0;
+    this.isoLineMats.push(lm);
+    lines.renderOrder = 3;
+    inner.add(lines);
+    // quay để hướng nhìn 3D trùng với hướng nhìn thẳng vào bản vẽ
+    const rot = new THREE.Matrix4().lookAt(ISO_DIR, new THREE.Vector3(), new THREE.Vector3(0, 1, 0));
+    inner.quaternion.setFromRotationMatrix(rot).invert();
+    inner.updateMatrixWorld(true);
+    const box = new THREE.Box3();
+    inner.traverse((o) => { if ((o as THREE.Mesh).isMesh) box.expandByObject(o); });
+    const size = box.getSize(new THREE.Vector3());
+    const mid = box.getCenter(new THREE.Vector3());
+    const P1z = -(D / 2 + g), P2y = -(H / 2 + g), P3x = L / 2 + g;
+    const d2 = D + m + g;
+    const s = (0.78 * d2) / Math.max(size.x, size.y);
+    this.isoGroup.scale.setScalar(s);
+    this.isoGroup.position.set(P3x + d2 / 2 - mid.x * s, P2y - d2 / 2 - mid.y * s + d2 * 0.04, P1z + Math.max(L, D, H) * 2);
+    this.isoGroup.add(inner);
+    const { sprite, aspect } = textSprite("Vật thể", 0x4a4a4a);
+    const th = Math.max(L, D, H) * 0.075 / s;
+    sprite.scale.set(th * aspect, th, 1);
+    sprite.position.set(mid.x, mid.y - (d2 * 0.47) / s, 0);
+    (sprite.material as THREE.SpriteMaterial).transparent = true;
+    (sprite.material as THREE.SpriteMaterial).opacity = 0;
+    this.isoGroup.add(sprite);
+    this.isoGroup.visible = false;
+  }
+
+  /** Ảnh PNG của hình 3D ở góc trống (dùng cho bản vẽ tự kiểm tra). */
+  snapshotIso(px = 420): string | null {
+    const inner = this.isoGroup.children[0];
+    if (!inner) return null;
+    const box = new THREE.Box3();
+    inner.traverse((o) => { if ((o as THREE.Mesh).isMesh) box.expandByObject(o); });
+    if (box.isEmpty()) return null;
+    const size = box.getSize(new THREE.Vector3());
+    const mid = box.getCenter(new THREE.Vector3());
+    const half = Math.max(size.x, size.y) / 2 * 1.06;
+    const cam = new THREE.OrthographicCamera(mid.x - half, mid.x + half, mid.y + half, mid.y - half, -1e5, 1e5);
+    cam.position.set(0, 0, 1e4); cam.lookAt(0, 0, 0);
+    const saved = { obj: this.objectGroup.visible, planes: this.planesGroup.visible, arrows: this.arrowsGroup.visible, iso: this.isoGroup.visible, label: this.isoGroup.children[1]?.visible ?? false };
+    const op = { mesh: this.isoMeshMats.map((x) => x.opacity), line: this.isoLineMats.map((x) => x.opacity) };
+    const w = this.host.clientWidth || 1, h = this.host.clientHeight || 1;
+    this.objectGroup.visible = this.planesGroup.visible = this.arrowsGroup.visible = false;
+    this.isoGroup.visible = true;
+    if (this.isoGroup.children[1]) this.isoGroup.children[1].visible = false;
+    this.isoMeshMats.forEach((x) => { x.opacity = 1; });
+    this.isoLineMats.forEach((x) => { x.opacity = 1; x.resolution.set(px * 0.7, px * 0.7); });
+    this.renderer.setSize(px, px, false);
+    this.renderer.setClearColor(0xffffff);
+    this.renderer.render(this.scene, cam);
+    const url = this.renderer.domElement.toDataURL("image/png");
+    this.renderer.setClearColor(0xfffdf8);
+    this.renderer.setSize(w, h, false);
+    this.isoLineMats.forEach((x) => x.resolution.set(w, h));
+    this.isoMeshMats.forEach((x, i) => { x.opacity = op.mesh[i]; });
+    this.isoLineMats.forEach((x, i) => { x.opacity = op.line[i]; });
+    this.objectGroup.visible = saved.obj; this.planesGroup.visible = saved.planes; this.arrowsGroup.visible = saved.arrows;
+    this.isoGroup.visible = saved.iso;
+    if (this.isoGroup.children[1]) this.isoGroup.children[1].visible = saved.label;
+    this.renderer.render(this.scene, this.camera);
+    return url;
+  }
+
   private buildArrows() {
     const { L, D, H } = this.dims;
     const len = Math.max(L, D, H) * 0.45;
@@ -456,6 +563,7 @@ export class ProjectionEngine {
   setPlanes(on: boolean) {
     this.showPlanes = on;
     this.planesGroup.visible = on;
+    this.applyIsoCorner();
     this.arrowsGroup.visible = on && this.unfold < 0.05 && this.arrowsAllowed;
   }
 
@@ -482,6 +590,16 @@ export class ProjectionEngine {
     }
     this.objectGroup.visible = this.unfold < 0.999;
     this.arrowsGroup.visible = this.showPlanes && this.unfold < 0.05 && this.arrowsAllowed;
+    this.applyIsoCorner();
+  }
+
+  private applyIsoCorner() {
+    const k = Math.max(0, Math.min(1, (this.unfold - 0.55) / 0.4));
+    this.isoGroup.visible = this.showPlanes && k > 0;
+    this.isoMeshMats.forEach((x) => { x.opacity = k; x.depthWrite = k > 0.95; });
+    this.isoLineMats.forEach((x) => { x.opacity = k; });
+    const label = this.isoGroup.children[1] as THREE.Sprite | undefined;
+    if (label) (label.material as THREE.SpriteMaterial).opacity = k;
   }
 
   private presetFor(p: CameraPreset) {

@@ -23,6 +23,7 @@ export default function ProjectionExplorer({ initialModel = "goi-do" }: { initia
   const [unfoldTarget, setUnfoldTarget] = useState(0);
   const [showSheet, setShowSheet] = useState(false);
   const [ready, setReady] = useState(false);
+  const [isoUrl, setIsoUrl] = useState<string | null>(null);
   const model = useMemo(() => projectionModels.find((m) => m.id === modelId) ?? projectionModels[0], [modelId]);
 
   useEffect(() => {
@@ -51,6 +52,12 @@ export default function ProjectionExplorer({ initialModel = "goi-do" }: { initia
     // chỉ dựng lại khi đổi vật thể
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [model, ready]);
+
+  useEffect(() => {
+    if (!ready || !showSheet) return;
+    const id = requestAnimationFrame(() => setIsoUrl(engineRef.current?.snapshotIso() ?? null));
+    return () => cancelAnimationFrame(id);
+  }, [model, ready, showSheet]);
 
   useEffect(() => { engineRef.current?.setXray(xray); }, [xray, ready]);
   useEffect(() => { engineRef.current?.setDims(dims); }, [dims, ready]);
@@ -125,7 +132,7 @@ export default function ProjectionExplorer({ initialModel = "goi-do" }: { initia
           </div>
           <div ref={hostRef} className="pj-stage" aria-label={`Mô hình 3D: ${model.name}. Kéo để xoay, cuộn để phóng to.`} />
           {!ready ? <div className="pj-loading">Đang tải mô hình 3D…</div> : null}
-          <p className="pj-hint">{preset === "sheet" ? "Ba hình chiếu đã nằm trên cùng một mặt phẳng bản vẽ." : "Kéo chuột (hoặc vuốt) để xoay · cuộn (hoặc chụm hai ngón) để phóng to."}</p>
+          <p className="pj-hint">{preset === "sheet" ? "Ba hình chiếu đã nằm trên cùng một mặt phẳng bản vẽ. Góc dưới bên phải là hình 3D của vật thể để em đối chiếu." : "Kéo chuột (hoặc vuốt) để xoay · cuộn (hoặc chụm hai ngón) để phóng to."}</p>
         </div>
 
         <aside className="pj-panel">
@@ -147,7 +154,7 @@ export default function ProjectionExplorer({ initialModel = "goi-do" }: { initia
             </li>
             <li className={step === 3 ? "current" : ""}>
               <strong>Mở các mặt phẳng chiếu</strong>
-              <span>Mặt phẳng chiếu bằng mở xuống dưới, mặt phẳng chiếu cạnh mở sang phải.</span>
+              <span>Mặt phẳng chiếu bằng mở xuống dưới, mặt phẳng chiếu cạnh mở sang phải. Góc còn trống hiện hình 3D của vật thể.</span>
               <div className="pj-fold">
                 <button type="button" className="pj-toggle" onClick={() => setFold(unfoldTarget < 0.5)}>{unfoldTarget < 0.5 ? "Mở ra ↘" : "Gập lại ↖"}</button>
                 <input type="range" min={0} max={1} step={0.01} value={unfold} aria-label="Mức mở mặt phẳng chiếu" onChange={(e) => onSlider(Number(e.target.value))} />
@@ -182,13 +189,13 @@ export default function ProjectionExplorer({ initialModel = "goi-do" }: { initia
           </div>
           <button type="button" className="pj-toggle" onClick={() => setShowSheet((v) => !v)}>{showSheet ? "Ẩn bản vẽ" : "Xem bản vẽ"}</button>
         </div>
-        {showSheet ? <ThreeViewSheet model={model} dims={dims} /> : null}
+        {showSheet ? <ThreeViewSheet model={model} dims={dims} isoUrl={isoUrl} /> : null}
       </section>
     </div>
   );
 }
 
-function ThreeViewSheet({ model, dims }: { model: ProjectionModel; dims: boolean }) {
+function ThreeViewSheet({ model, dims, isoUrl }: { model: ProjectionModel; dims: boolean; isoUrl: string | null }) {
   const [L, D, H] = model.size;
   const G = Math.max(L, D, H) * 0.35 + 22;
   const pad = 26;
@@ -225,6 +232,16 @@ function ThreeViewSheet({ model, dims }: { model: ProjectionModel; dims: boolean
       <text x={fx + L / 2} y={fy + capY} className="pj-cap">Hình chiếu đứng</text>
       <text x={fx + L / 2} y={fy + G + D + capY} className="pj-cap">Hình chiếu bằng</text>
       <text x={fx + L + G + D / 2} y={fy + capY} className="pj-cap">Hình chiếu cạnh</text>
+      {isoUrl ? (() => {
+        // góc trống bên phải hình chiếu bằng: đặt hình 3D của vật thể để đối chiếu
+        const bx = fx + L + G - 6, by = fy + G - 4, bw = W - bx - 4, bh = Ht - by - 12;
+        return (
+          <g>
+            <image href={isoUrl} x={bx} y={by} width={bw} height={bh} preserveAspectRatio="xMidYMid meet" />
+            <text x={bx + bw / 2} y={Ht - 6} className="pj-cap iso">Vật thể (hình 3D)</text>
+          </g>
+        );
+      })() : null}
     </svg>
   );
 }
