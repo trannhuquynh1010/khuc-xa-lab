@@ -152,7 +152,7 @@ export const projectionModels: ProjectionModel[] = [
   },
   {
     id: "khoi-co-lo", name: "Khối có lỗ trụ", group: "hidden",
-    note: "Lỗ Ø30 khoan suốt từ trái sang phải. Nhìn từ trước và từ trên, lỗ bị che nên vẽ bằng nét đứt.",
+    note: "Lỗ Ø30 khoan suốt từ trái sang phải. Nhìn từ trước và từ trên, lỗ bị che nên vẽ bằng nét đứt. Đây cũng là vật thể của bài KTTX lần 3 – bật “Hiện kích thước” để xem đủ kích thước.",
     size: [70, 40, 50],
     parts: [{ type: "extrudeX", x0: 0, length: 70, outline: [[0, 0], [40, 0], [40, 50], [0, 50]], holes: [{ c: [20, 25], r: 15 }] }],
     views: {
