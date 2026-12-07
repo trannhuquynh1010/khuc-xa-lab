@@ -3,7 +3,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { LineSegments2 } from "three/addons/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
-import { strokeSegments, type Part, type Pt, type ProjectionModel, type View } from "@/lib/projection-models";
+import { dimShape, strokeSegments, type Dim, type Part, type Pt, type ProjectionModel, type View, type ViewKey } from "@/lib/projection-models";
 
 export type CameraPreset = "iso" | "front" | "top" | "left" | "sheet";
 
@@ -11,6 +11,7 @@ const INK = 0x171717;
 const BODY = 0xdbe7f6;
 const PLANE_COLORS = { front: 0xbfe8c8, top: 0xcfe0ff, left: 0xffe1c7 };
 const VIEW_COLORS = { front: 0xc42d21, top: 0x2457c5, left: 0xd77a00 };
+const DIM_COLOR = 0x0f5b52;
 
 // mm (x phải, y ra sau, z lên) -> three (X, Y lên, Z hướng về người xem phía trước)
 const MM_TO_THREE = new THREE.Matrix4().set(1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1);
@@ -117,6 +118,27 @@ function arrowLabel(text: string, color: number) {
   return sprite;
 }
 
+function textSprite(text: string, color: number) {
+  const c = document.createElement("canvas");
+  const ctx0 = c.getContext("2d")!;
+  const font = "600 64px Arial, sans-serif";
+  ctx0.font = font;
+  const w = Math.ceil(ctx0.measureText(text).width) + 20;
+  c.width = w; c.height = 80;
+  const ctx = c.getContext("2d")!;
+  ctx.fillStyle = "rgba(255,253,248,0.85)";
+  ctx.fillRect(0, 6, w, 68);
+  ctx.font = font;
+  ctx.fillStyle = "#" + color.toString(16).padStart(6, "0");
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText(text, w / 2, 42);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false }));
+  sprite.renderOrder = 9;
+  return { sprite, aspect: w / 80 };
+}
+
 export class ProjectionEngine {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
@@ -143,6 +165,8 @@ export class ProjectionEngine {
   private unfoldTarget = 0;
   private showPlanes = false;
   private xray = false;
+  private showDims = false;
+  private dimGroups: THREE.Group[] = [];
   private camAnim: { from: THREE.Vector3; to: THREE.Vector3; tFrom: THREE.Vector3; tTo: THREE.Vector3; sFrom: number; sTo: number; t: number } | null = null;
   private halfSize = 60;
   onUnfoldChange?: (v: number) => void;
@@ -202,7 +226,8 @@ export class ProjectionEngine {
       const any = o as THREE.Mesh;
       any.geometry?.dispose?.();
       const mat = any.material as THREE.Material | THREE.Material[] | undefined;
-      if (Array.isArray(mat)) mat.forEach((x) => x.dispose()); else mat?.dispose?.();
+      const mats = Array.isArray(mat) ? mat : mat ? [mat] : [];
+      for (const x of mats) { (x as THREE.SpriteMaterial).map?.dispose(); x.dispose(); }
     });
   }
 
@@ -240,7 +265,7 @@ export class ProjectionEngine {
 
     const [L, D, H] = model.size;
     const big = Math.max(L, D, H);
-    this.dims = { L, D, H, g: big * 0.45, m: big * 0.18 };
+    this.dims = { L, D, H, g: big * 0.45, m: big * 0.26 };
     const center = new THREE.Matrix4().makeTranslation(-L / 2, -H / 2, D / 2).multiply(MM_TO_THREE);
 
     const visible: number[] = [];
@@ -287,6 +312,14 @@ export class ProjectionEngine {
     this.objectGroup.add(this.silVisible, this.silHidden);
     this.lastDir.set(0, 0, 0);
 
+    this.dimGroups = [];
+    const objDims = this.dimGroup(model.dims, {
+      front: ([u, v]) => new THREE.Vector3(u, D / 2, v).applyMatrix4(center),
+      top: ([u, v]) => new THREE.Vector3(u, v, 0).applyMatrix4(center),
+      left: ([u, v]) => new THREE.Vector3(0, D - u, v).applyMatrix4(center),
+    }, 1, true);
+    this.objectGroup.add(objDims);
+
     this.buildPlanes(model);
     this.buildArrows();
     this.setUnfoldImmediate(this.unfold);
@@ -312,7 +345,9 @@ export class ProjectionEngine {
     const p1 = new THREE.Mesh(new THREE.PlaneGeometry(w1, h1), planeMat(PLANE_COLORS.front));
     p1.position.set((x0 + P3x) / 2, (P2y + y1) / 2, P1z);
     this.planesGroup.add(p1, outline([new THREE.Vector3(x0, P2y, P1z), new THREE.Vector3(P3x, P2y, P1z), new THREE.Vector3(P3x, y1, P1z), new THREE.Vector3(x0, y1, P1z)]));
-    this.planesGroup.add(this.viewLines(model.views.front, ([u, v]) => new THREE.Vector3(u - L / 2, v - H / 2, P1z + eps), VIEW_COLORS.front));
+    const mapFront = ([u, v]: Pt) => new THREE.Vector3(u - L / 2, v - H / 2, P1z + eps);
+    this.planesGroup.add(this.viewLines(model.views.front, mapFront, VIEW_COLORS.front));
+    this.planesGroup.add(this.dimGroup(model.dims, { front: mapFront }, 1.7));
 
     // P2 – mặt phẳng chiếu bằng (phía dưới), quay quanh bản lề P1∩P2
     this.p2 = new THREE.Group();
@@ -322,7 +357,9 @@ export class ProjectionEngine {
     p2m.rotation.x = -Math.PI / 2;
     p2m.position.set((x0 + P3x) / 2, 0, d2 / 2);
     this.p2.add(p2m, outline([new THREE.Vector3(x0, 0, 0), new THREE.Vector3(P3x, 0, 0), new THREE.Vector3(P3x, 0, d2), new THREE.Vector3(x0, 0, d2)]));
-    this.p2.add(this.viewLines(model.views.top, ([u, v]) => new THREE.Vector3(u - L / 2, eps, D / 2 - v - P1z), VIEW_COLORS.top));
+    const mapTop = ([u, v]: Pt) => new THREE.Vector3(u - L / 2, eps, D / 2 - v - P1z);
+    this.p2.add(this.viewLines(model.views.top, mapTop, VIEW_COLORS.top));
+    this.p2.add(this.dimGroup(model.dims, { top: mapTop }, 1.7));
     this.planesGroup.add(this.p2);
 
     // P3 – mặt phẳng chiếu cạnh (bên phải), quay quanh bản lề P1∩P3
@@ -332,7 +369,9 @@ export class ProjectionEngine {
     p3m.rotation.y = Math.PI / 2;
     p3m.position.set(0, (P2y + y1) / 2, d2 / 2);
     this.p3.add(p3m, outline([new THREE.Vector3(0, P2y, 0), new THREE.Vector3(0, y1, 0), new THREE.Vector3(0, y1, d2), new THREE.Vector3(0, P2y, d2)]));
-    this.p3.add(this.viewLines(model.views.left, ([u, v]) => new THREE.Vector3(-eps, v - H / 2, u - D / 2 - P1z), VIEW_COLORS.left));
+    const mapLeft = ([u, v]: Pt) => new THREE.Vector3(-eps, v - H / 2, u - D / 2 - P1z);
+    this.p3.add(this.viewLines(model.views.left, mapLeft, VIEW_COLORS.left));
+    this.p3.add(this.dimGroup(model.dims, { left: mapLeft }, 1.7));
     this.planesGroup.add(this.p3);
   }
 
@@ -349,6 +388,41 @@ export class ProjectionEngine {
     if (byKind.hidden.length) { const l = fatLines(byKind.hidden, color, 1.6); this.track(l.material as LineMaterial); group.add(l); }
     if (byKind.center.length) { const l = fatLines(byKind.center, color, 1.2); this.track(l.material as LineMaterial); group.add(l); }
     return group;
+  }
+
+  /** Kích thước của các hình chiếu: đường kích thước, đường gióng (nét mảnh) và chữ số. */
+  private dimGroup(dims: Dim[], maps: Partial<Record<ViewKey, (p: Pt) => THREE.Vector3>>, textScale = 1, overlay = false) {
+    const group = new THREE.Group();
+    const big = Math.max(this.dims.L, this.dims.D, this.dims.H);
+    const th = Math.max(4.2, big * 0.058) * textScale;
+    const seg: number[] = [];
+    for (const d of dims) {
+      const map = maps[d.view];
+      if (!map) continue;
+      const sh = dimShape(d, Math.max(3, big * 0.04));
+      for (const [a, b] of sh.segs) { const A = map(a), B = map(b); seg.push(A.x, A.y, A.z, B.x, B.y, B.z); }
+      const { sprite, aspect } = textSprite(sh.text, DIM_COLOR);
+      const w = th * aspect;
+      sprite.scale.set(w, th, 1);
+      const at: Pt = sh.vertical ? [sh.at[0] - w / 2, sh.at[1]] : [sh.at[0], sh.at[1] + th / 2];
+      sprite.position.copy(map(at));
+      group.add(sprite);
+    }
+    if (seg.length) {
+      const l = fatLines(seg, DIM_COLOR, 1.3);
+      this.track(l.material as LineMaterial);
+      l.renderOrder = overlay ? 8 : 4;
+      if (overlay) (l.material as LineMaterial).depthTest = false;
+      group.add(l);
+    }
+    group.visible = this.showDims;
+    this.dimGroups.push(group);
+    return group;
+  }
+
+  setDims(on: boolean) {
+    this.showDims = on;
+    for (const g of this.dimGroups) g.visible = on;
   }
 
   private buildArrows() {
@@ -436,6 +510,7 @@ export class ProjectionEngine {
         if (withPlanes) target.set(g * 0.35, -g * 0.35, -g * 0.35);
     }
     if (p !== "sheet") pos.add(target);
+    if (this.showDims && p !== "sheet") half *= 1.15;
     return { pos, target, half };
   }
 

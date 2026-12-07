@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { projectionGroups, projectionModels, strokeSegments, type ProjectionModel, type View } from "@/lib/projection-models";
+import { dimShape, projectionGroups, projectionModels, strokeSegments, type ProjectionModel, type View, type ViewKey } from "@/lib/projection-models";
 import type { CameraPreset, ProjectionEngine } from "./projection-engine";
 
 const VIEW_LABELS: Record<Exclude<CameraPreset, "sheet">, string> = {
@@ -18,6 +18,7 @@ export default function ProjectionExplorer({ initialModel = "goi-do" }: { initia
   const [preset, setPreset] = useState<CameraPreset>("iso");
   const [planes, setPlanes] = useState(false);
   const [xray, setXray] = useState(false);
+  const [dims, setDims] = useState(false);
   const [unfold, setUnfold] = useState(0);
   const [unfoldTarget, setUnfoldTarget] = useState(0);
   const [showSheet, setShowSheet] = useState(false);
@@ -52,6 +53,7 @@ export default function ProjectionExplorer({ initialModel = "goi-do" }: { initia
   }, [model, ready]);
 
   useEffect(() => { engineRef.current?.setXray(xray); }, [xray, ready]);
+  useEffect(() => { engineRef.current?.setDims(dims); }, [dims, ready]);
 
   const go = (p: CameraPreset) => {
     setPreset(p);
@@ -158,6 +160,11 @@ export default function ProjectionExplorer({ initialModel = "goi-do" }: { initia
             <span>Nhìn xuyên vật thể (hiện cạnh khuất bằng nét đứt)</span>
           </label>
 
+          <label className="pj-switch">
+            <input type="checkbox" checked={dims} onChange={(e) => setDims(e.target.checked)} />
+            <span>Hiện kích thước (mm)</span>
+          </label>
+
           <ul className="pj-legend" aria-label="Chú thích">
             <li><i className="front" /> ① Hình chiếu đứng</li>
             <li><i className="top" /> ② Hình chiếu bằng</li>
@@ -171,39 +178,53 @@ export default function ProjectionExplorer({ initialModel = "goi-do" }: { initia
           <div>
             <small>TỰ KIỂM TRA</small>
             <h3>Bản vẽ 3 hình chiếu của {model.name.toLowerCase()}</h3>
-            <p>Em hãy vẽ 3 hình chiếu ra giấy trước, sau đó bấm nút để so sánh với bản vẽ chuẩn.</p>
+            <p>Em hãy vẽ 3 hình chiếu ra giấy trước, sau đó bấm nút để so sánh với bản vẽ chuẩn. Bật “Hiện kích thước” để xem cả cách ghi kích thước.</p>
           </div>
           <button type="button" className="pj-toggle" onClick={() => setShowSheet((v) => !v)}>{showSheet ? "Ẩn bản vẽ" : "Xem bản vẽ"}</button>
         </div>
-        {showSheet ? <ThreeViewSheet model={model} /> : null}
+        {showSheet ? <ThreeViewSheet model={model} dims={dims} /> : null}
       </section>
     </div>
   );
 }
 
-function ThreeViewSheet({ model }: { model: ProjectionModel }) {
+function ThreeViewSheet({ model, dims }: { model: ProjectionModel; dims: boolean }) {
   const [L, D, H] = model.size;
-  const G = Math.max(L, D, H) * 0.35 + 12;
-  const pad = 14;
-  const W = L + G + D + pad * 2, Ht = H + G + D + pad * 2 + 10;
+  const G = Math.max(L, D, H) * 0.35 + 22;
+  const pad = 26;
+  const W = L + G + D + pad * 2, Ht = H + G + D + pad * 2 + 6;
   // gốc toạ độ: hình chiếu đứng đặt góc dưới-trái tại (pad, pad + H)
   const fx = pad, fy = pad + H;
+  const origin: Record<ViewKey, [number, number]> = { front: [fx, fy], top: [fx, fy + G + D], left: [fx + L + G, fy] };
   const toSvg = (ox: number, oy: number) => ([u, v]: [number, number]) => [ox + u, oy - v] as const;
-  const draw = (view: View, ox: number, oy: number, key: string) => {
-    const tr = toSvg(ox, oy);
+  const draw = (view: View, key: ViewKey) => {
+    const tr = toSvg(...origin[key]);
     return view.flatMap((s, i) => strokeSegments(s, 0.8).map(([a, b], j) => {
       const A = tr(a), B = tr(b);
       return <line key={`${key}-${i}-${j}`} x1={A[0]} y1={A[1]} x2={B[0]} y2={B[1]} className={`pj-line ${s.kind}`} />;
     }));
   };
+  const dimEls = dims ? model.dims.map((d, i) => {
+    const tr = toSvg(...origin[d.view]);
+    const sh = dimShape(d, 2.6);
+    const [tx, ty] = tr(sh.at);
+    return (
+      <g key={`d${i}`}>
+        {sh.segs.map(([a, b], j) => { const A = tr(a), B = tr(b); return <line key={j} x1={A[0]} y1={A[1]} x2={B[0]} y2={B[1]} className="pj-line dim" />; })}
+        <text x={tx} y={ty} className="pj-dim" transform={sh.vertical ? `rotate(-90 ${tx} ${ty})` : undefined}>{sh.text}</text>
+      </g>
+    );
+  }) : null;
+  const capY = dims ? 16 : 9;
   return (
     <svg className="pj-sheet" viewBox={`0 0 ${W} ${Ht}`} role="img" aria-label={`Ba hình chiếu vuông góc của ${model.name}`}>
-      {draw(model.views.front, fx, fy, "f")}
-      {draw(model.views.top, fx, fy + G + D, "t")}
-      {draw(model.views.left, fx + L + G, fy, "l")}
-      <text x={fx + L / 2} y={fy + 9} className="pj-cap">Hình chiếu đứng</text>
-      <text x={fx + L / 2} y={fy + G + D + 9} className="pj-cap">Hình chiếu bằng</text>
-      <text x={fx + L + G + D / 2} y={fy + 9} className="pj-cap">Hình chiếu cạnh</text>
+      {draw(model.views.front, "front")}
+      {draw(model.views.top, "top")}
+      {draw(model.views.left, "left")}
+      {dimEls}
+      <text x={fx + L / 2} y={fy + capY} className="pj-cap">Hình chiếu đứng</text>
+      <text x={fx + L / 2} y={fy + G + D + capY} className="pj-cap">Hình chiếu bằng</text>
+      <text x={fx + L + G + D / 2} y={fy + capY} className="pj-cap">Hình chiếu cạnh</text>
     </svg>
   );
 }

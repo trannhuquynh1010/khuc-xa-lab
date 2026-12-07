@@ -19,6 +19,16 @@ export type Part =
   | { type: "cylinderZ"; c: Pt; z0: number; r: number; h: number }
   | { type: "coneZ"; c: Pt; z0: number; r: number; h: number; sides?: number };
 
+export type ViewKey = "front" | "top" | "left";
+
+/**
+ * Kích thước ghi trên một hình chiếu (toạ độ u, v của hình chiếu đó).
+ * dir "h": đường kích thước nằm ngang, off > 0 đặt phía trên, off < 0 phía dưới.
+ * dir "v": đường kích thước thẳng đứng, off > 0 đặt bên trái, off < 0 bên phải.
+ * off = 0: đường kích thước đi qua chính hai điểm (không có đường gióng).
+ */
+export type Dim = { view: ViewKey; dir: "h" | "v"; a: Pt; b: Pt; off: number; text?: string };
+
 export type ProjectionModel = {
   id: string;
   name: string;
@@ -27,6 +37,7 @@ export type ProjectionModel = {
   size: [number, number, number];
   parts: Part[];
   views: { front: View; top: View; left: View };
+  dims: Dim[];
 };
 
 const rect = (x0: number, y0: number, x1: number, y1: number, kind: LineKind = "visible"): Stroke =>
@@ -41,6 +52,9 @@ const cross = (cx: number, cy: number, r: number, ext = 4): Stroke[] => [
 const vAxis = (u: number, v0: number, v1: number, ext = 4) => line([u, v0 - ext], [u, v1 + ext], "center");
 const hAxis = (v: number, u0: number, u1: number, ext = 4) => line([u0 - ext, v], [u1 + ext, v], "center");
 
+const hd = (view: ViewKey, a: Pt, b: Pt, off: number, text?: string): Dim => ({ view, dir: "h", a, b, off, text });
+const vd = (view: ViewKey, a: Pt, b: Pt, off: number, text?: string): Dim => ({ view, dir: "v", a, b, off, text });
+
 const TRI_B = 20 * Math.sqrt(3); // chiều cao tam giác đều cạnh 40
 
 export const projectionModels: ProjectionModel[] = [
@@ -50,6 +64,7 @@ export const projectionModels: ProjectionModel[] = [
     size: [60, 40, 30],
     parts: [{ type: "box", at: [0, 0, 0], size: [60, 40, 30] }],
     views: { front: [rect(0, 0, 60, 30)], top: [rect(0, 0, 60, 40)], left: [rect(0, 0, 40, 30)] },
+    dims: [hd("front", [0, 0], [60, 0], -8), vd("front", [0, 0], [0, 30], 8), vd("top", [0, 0], [0, 40], 8)],
   },
   {
     id: "lang-tru", name: "Lăng trụ tam giác đều", group: "basic",
@@ -61,6 +76,7 @@ export const projectionModels: ProjectionModel[] = [
       top: [poly([[0, TRI_B], [20, 0], [40, TRI_B]])],
       left: [rect(0, 0, TRI_B, 50)],
     },
+    dims: [vd("front", [0, 0], [0, 50], 8), hd("top", [0, TRI_B], [40, TRI_B], 8)],
   },
   {
     id: "chop", name: "Hình chóp tứ giác đều", group: "basic",
@@ -72,6 +88,7 @@ export const projectionModels: ProjectionModel[] = [
       top: [rect(0, 0, 40, 40), line([0, 0], [40, 40]), line([0, 40], [40, 0])],
       left: [poly([[0, 0], [40, 0], [20, 50]]), vAxis(20, 0, 50)],
     },
+    dims: [vd("front", [0, 0], [20, 50], 8), hd("top", [0, 0], [40, 0], -8), vd("top", [0, 0], [0, 40], 8)],
   },
   {
     id: "tru", name: "Hình trụ", group: "basic",
@@ -83,6 +100,7 @@ export const projectionModels: ProjectionModel[] = [
       top: [circle(20, 20, 20), ...cross(20, 20, 20)],
       left: [rect(0, 0, 40, 50), vAxis(20, 0, 50)],
     },
+    dims: [hd("front", [0, 50], [40, 50], 8, "Ø40"), vd("front", [0, 0], [0, 50], 8)],
   },
   {
     id: "non", name: "Hình nón", group: "basic",
@@ -94,10 +112,11 @@ export const projectionModels: ProjectionModel[] = [
       top: [circle(20, 20, 20), ...cross(20, 20, 20)],
       left: [poly([[0, 0], [40, 0], [20, 50]]), vAxis(20, 0, 50)],
     },
+    dims: [hd("front", [0, 0], [40, 0], -8, "Ø40"), vd("front", [0, 0], [20, 50], 8)],
   },
   {
     id: "goi-do", name: "Gối đỡ", group: "combined",
-    note: "Ghép từ khối hộp 80 × 70 × 30 và khối trụ Ø60 cao 40 (SGK Hình 2.19).",
+    note: "Ghép từ khối hộp 80 × 70 × 30 và khối trụ Ø60 cao 40, đặt chính giữa. Đây cũng là vật thể của bài KTTX lần 2 – bật “Hiện kích thước” để xem đủ kích thước.",
     size: [80, 70, 70],
     parts: [{ type: "box", at: [0, 0, 0], size: [80, 70, 30] }, { type: "cylinderZ", c: [40, 35], z0: 30, r: 30, h: 40 }],
     views: {
@@ -105,6 +124,7 @@ export const projectionModels: ProjectionModel[] = [
       top: [rect(0, 0, 80, 70), circle(40, 35, 30), ...cross(40, 35, 30)],
       left: [rect(0, 0, 70, 30), rect(5, 30, 65, 70), vAxis(35, 30, 70)],
     },
+    dims: [hd("front", [10, 70], [70, 70], 8, "Ø60"), vd("front", [0, 0], [0, 30], 8), vd("front", [0, 30], [10, 70], 8), vd("front", [0, 0], [10, 70], 18), hd("top", [0, 0], [80, 0], -8), vd("top", [0, 0], [0, 70], 8)],
   },
   {
     id: "gia-chu-l", name: "Giá chữ L", group: "combined",
@@ -116,6 +136,7 @@ export const projectionModels: ProjectionModel[] = [
       top: [rect(0, 0, 80, 50), line([0, 30], [80, 30])],
       left: [poly([[0, 0], [50, 0], [50, 20], [20, 20], [20, 70], [0, 70]])],
     },
+    dims: [hd("front", [0, 0], [80, 0], -8), vd("front", [0, 0], [0, 70], 8), hd("left", [0, 0], [50, 0], -8), hd("left", [0, 70], [20, 70], 8), vd("left", [50, 0], [50, 20], -8)],
   },
   {
     id: "khuyet-sau", name: "Khối khuyết phía sau", group: "hidden",
@@ -127,6 +148,7 @@ export const projectionModels: ProjectionModel[] = [
       top: [rect(0, 0, 60, 50), line([0, 25], [60, 25])],
       left: [poly([[0, 0], [50, 0], [50, 50], [25, 50], [25, 30], [0, 30]])],
     },
+    dims: [hd("front", [0, 0], [60, 0], -8), vd("front", [0, 0], [0, 50], 8), hd("left", [0, 0], [50, 0], -8), vd("left", [0, 0], [0, 30], 8), hd("left", [25, 50], [50, 50], 8)],
   },
   {
     id: "khoi-co-lo", name: "Khối có lỗ trụ", group: "hidden",
@@ -138,6 +160,7 @@ export const projectionModels: ProjectionModel[] = [
       top: [rect(0, 0, 70, 40), line([0, 5], [70, 5], "hidden"), line([0, 35], [70, 35], "hidden"), hAxis(20, 0, 70)],
       left: [rect(0, 0, 40, 50), circle(20, 25, 15), ...cross(20, 25, 15)],
     },
+    dims: [hd("front", [0, 0], [70, 0], -8), vd("front", [0, 0], [0, 50], 8), vd("front", [70, 10], [70, 40], -9, "Ø30"), hd("left", [0, 0], [40, 0], -8)],
   },
   {
     id: "ong-lot", name: "Ống lót", group: "hidden",
@@ -149,6 +172,7 @@ export const projectionModels: ProjectionModel[] = [
       top: [rect(0, 0, 70, 50), line([0, 10], [70, 10], "hidden"), line([0, 40], [70, 40], "hidden"), hAxis(25, 0, 70)],
       left: [circle(25, 25, 25), circle(25, 25, 15), ...cross(25, 25, 25)],
     },
+    dims: [hd("front", [0, 0], [70, 0], -8), vd("front", [70, 10], [70, 40], -9, "Ø30"), vd("front", [70, 0], [70, 50], -20, "Ø50")],
   },
 ];
 
@@ -161,6 +185,36 @@ export const projectionGroups: { key: ProjectionModel["group"]; label: string }[
   { key: "combined", label: "Vật thể ghép" },
   { key: "hidden", label: "Có cạnh khuất" },
 ];
+
+export type DimShape = { segs: [Pt, Pt][]; text: string; at: Pt; vertical: boolean };
+
+/** Dựng đường gióng, đường kích thước, mũi tên và vị trí chữ số của một kích thước (toạ độ hình chiếu). */
+export function dimShape(d: Dim, arrow = 3, over = 2): DimShape {
+  const segs: [Pt, Pt][] = [];
+  const [a, b] = [d.a, d.b];
+  const text = d.text ?? String(Math.round(Math.abs(d.dir === "h" ? b[0] - a[0] : b[1] - a[1]) * 10) / 10);
+  const head = (p: Pt, dx: number, dy: number) => {
+    // mũi tên hở tại p, hướng (dx, dy) chỉ vào p
+    const w = arrow * 0.32;
+    segs.push([p, [p[0] - dx * arrow - dy * w, p[1] - dy * arrow + dx * w]], [p, [p[0] - dx * arrow + dy * w, p[1] - dy * arrow - dx * w]]);
+  };
+  if (d.dir === "h") {
+    const y = d.off === 0 ? a[1] : d.off > 0 ? Math.max(a[1], b[1]) + d.off : Math.min(a[1], b[1]) + d.off;
+    const s = Math.sign(d.off);
+    if (d.off !== 0) for (const p of [a, b]) segs.push([[p[0], p[1] + s * 1], [p[0], y + s * over]]);
+    const [x0, x1] = [Math.min(a[0], b[0]), Math.max(a[0], b[0])];
+    segs.push([[x0, y], [x1, y]]);
+    head([x0, y], -1, 0); head([x1, y], 1, 0);
+    return { segs, text, at: [(x0 + x1) / 2, y + 1.2], vertical: false };
+  }
+  const x = d.off === 0 ? a[0] : d.off > 0 ? Math.min(a[0], b[0]) - d.off : Math.max(a[0], b[0]) - d.off;
+  const s = -Math.sign(d.off);
+  if (d.off !== 0) for (const p of [a, b]) segs.push([[p[0] + s * 1, p[1]], [x + s * over, p[1]]]);
+  const [y0, y1] = [Math.min(a[1], b[1]), Math.max(a[1], b[1])];
+  segs.push([[x, y0], [x, y1]]);
+  head([x, y0], 0, -1); head([x, y1], 0, 1);
+  return { segs, text, at: [x - 1.2, (y0 + y1) / 2], vertical: true };
+}
 
 /** Biến một nét (đường thẳng, đa giác, đường tròn) thành các đoạn thẳng theo kiểu nét. */
 export function strokeSegments(stroke: Stroke, scale = 1): [Pt, Pt][] {

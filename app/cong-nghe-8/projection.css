@@ -64,6 +64,8 @@
 .pj-line.visible { stroke-width: .9; }
 .pj-line.hidden { stroke-width: .45; }
 .pj-line.center { stroke-width: .35; }
+.pj-line.dim { stroke: #0f5b52; stroke-width: .3; }
+.pj-dim { font-size: 4.4px; text-anchor: middle; fill: #0f5b52; font-weight: 600; }
 .pj-cap { font-size: 4.2px; font-style: italic; text-anchor: middle; fill: #444; }
 
 @media (max-width: 900px) {
