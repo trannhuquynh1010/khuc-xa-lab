@@ -116,7 +116,7 @@ export const projectionModels: ProjectionModel[] = [
   },
   {
     id: "goi-do", name: "Gối đỡ", group: "combined",
-    note: "Ghép từ khối hộp 80 × 70 × 30 và khối trụ Ø60 cao 40, đặt chính giữa. Đây cũng là vật thể của bài KTTX lần 2 – bật “Hiện kích thước” để xem đủ kích thước.",
+    note: "Ghép từ khối hộp 80 × 70 × 30 và khối trụ Ø60 cao 40, đặt chính giữa. Bật “Hiện kích thước” để xem đủ kích thước.",
     size: [80, 70, 70],
     parts: [{ type: "box", at: [0, 0, 0], size: [80, 70, 30] }, { type: "cylinderZ", c: [40, 35], z0: 30, r: 30, h: 40 }],
     views: {
@@ -152,7 +152,7 @@ export const projectionModels: ProjectionModel[] = [
   },
   {
     id: "khoi-co-lo", name: "Khối có lỗ trụ", group: "hidden",
-    note: "Lỗ Ø30 khoan suốt từ trái sang phải. Nhìn từ trước và từ trên, lỗ bị che nên vẽ bằng nét đứt. Đây cũng là vật thể của bài KTTX lần 3 – bật “Hiện kích thước” để xem đủ kích thước.",
+    note: "Lỗ Ø30 khoan suốt từ trái sang phải. Nhìn từ trước và từ trên, lỗ bị che nên vẽ bằng nét đứt. Bật “Hiện kích thước” để xem đủ kích thước.",
     size: [70, 40, 50],
     parts: [{ type: "extrudeX", x0: 0, length: 70, outline: [[0, 0], [40, 0], [40, 50], [0, 50]], holes: [{ c: [20, 25], r: 15 }] }],
     views: {
