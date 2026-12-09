@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 
 const lessons = [
   { href: "/cong-nghe-8/hinh-chieu", symbol: "◳", title: "Hình chiếu vuông góc 3D", text: "Xoay vật thể, chiếu lên 3 mặt phẳng, mở ra thành bản vẽ. Có chế độ nhìn xuyên để thấy cạnh khuất." },
-  { href: "/cong-nghe-8/kiem-tra-nhanh", symbol: "✓", title: "Kiểm tra nhanh trước thực hành", text: "5 module ngắn: trả lời nhanh và vẽ trên lưới trước mỗi bài thực hành để biết em đã hiểu bài chưa." },
+  { href: "/cong-nghe-8/kiem-tra-nhanh", symbol: "✓", title: "Kiểm tra nhanh trước thực hành", text: "5 module tương tác, mỗi lần làm một đề khác: bấm vào hình, kéo thước, xếp thẻ, vẽ trên lưới. Làm qua Canvas, đúng hết được điểm cộng." },
 ];
 
 export default function TechnologyHome() {

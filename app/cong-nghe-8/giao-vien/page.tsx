@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { isTeacherAuthenticated } from "@/lib/auth";
-import { checkModules } from "@/lib/cn8-checks";
 import { cn8Login } from "./actions";
 import CheckDashboard from "./CheckDashboard";
 import "../projection.css";
@@ -31,9 +30,9 @@ export default async function Cn8TeacherPage({ searchParams }: { searchParams: P
         <Link href="/cong-nghe-8" className="pj-back">← Công nghệ 8</Link>
         <p className="eyebrow">GIÁO VIÊN · KIỂM TRA NHANH TRƯỚC THỰC HÀNH</p>
         <h1>Học sinh đã hiểu bài chưa?</h1>
-        <p>Kết quả tự cập nhật mỗi 5 giây. “Đúng ngay” là trả lời đúng ở lần đầu – con số cô dùng để quyết định có cần giảng lại trước khi cho thực hành.</p>
+        <p>Kết quả học sinh làm qua Canvas, tự cập nhật mỗi 5 giây. Học sinh đúng hết một đề được đánh dấu “Điểm cộng”. Tải gói SCORM của từng module ở cuối trang.</p>
       </header>
-      <CheckDashboard modules={checkModules} />
+      <CheckDashboard />
     </main>
   );
 }

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { checkModules } from "@/lib/cn8-checks";
+import { checkModules } from "@/lib/cn8-modules";
 import "../projection.css";
 import "../checks.css";
 
@@ -16,7 +16,7 @@ export default function CheckList() {
         <Link href="/cong-nghe-8" className="pj-back">← Công nghệ 8</Link>
         <p className="eyebrow">CÔNG NGHỆ 8 · VẼ KĨ THUẬT</p>
         <h1>Kiểm tra nhanh trước thực hành</h1>
-        <p>Mỗi module khoảng 10 phút, làm ngay trước bài thực hành. Em chọn đúng module cô yêu cầu.</p>
+        <p>Mỗi module khoảng 10–15 phút, làm trước bài thực hành. Làm qua Canvas, đúng hết sẽ được điểm cộng.</p>
       </header>
       <div className="ck-modules">
         {checkModules.map((m) => (
@@ -25,7 +25,7 @@ export default function CheckList() {
             <span className="ck-module-copy">
               <small>{m.practice}</small>
               <strong>{m.title}</strong>
-              <em>{m.questions.length} câu · khoảng {m.minutes} phút</em>
+              <em>{m.slots.length} câu · mỗi lần một đề khác · khoảng {m.minutes} phút</em>
             </span>
             <span className="ck-module-go" aria-hidden="true">Làm bài →</span>
           </Link>

@@ -3,7 +3,8 @@ import "server-only";
 import { neon } from "@neondatabase/serverless";
 import type { AttemptItems } from "@/lib/cn8-checks";
 
-// Lưu bài "Kiểm tra nhanh" Công nghệ 8: mỗi học sinh một dòng cho mỗi module, mỗi năm học.
+// Lưu bài "Kiểm tra nhanh" Công nghệ 8 làm qua gói SCORM trên Canvas:
+// mỗi học sinh (theo mã người học Canvas) một dòng cho mỗi module, mỗi năm học.
 
 function getSql() {
   const url = process.env.DATABASE_URL;
@@ -18,19 +19,21 @@ async function ensureTable() {
     ready = (async () => {
       const sql = getSql();
       await sql`
-        CREATE TABLE IF NOT EXISTS cn8_check_attempts (
+        CREATE TABLE IF NOT EXISTS cn8_scorm_results (
           school_year TEXT NOT NULL,
           module_key TEXT NOT NULL,
-          class_name TEXT NOT NULL,
-          student_number INTEGER NOT NULL,
-          student_name TEXT NOT NULL DEFAULT '',
+          learner_id TEXT NOT NULL,
+          learner_name TEXT NOT NULL DEFAULT '',
+          attempt INTEGER NOT NULL DEFAULT 1,
+          seed BIGINT NOT NULL DEFAULT 0,
           items JSONB NOT NULL DEFAULT '{}'::jsonb,
-          answered INTEGER NOT NULL DEFAULT 0,
-          first_correct INTEGER NOT NULL DEFAULT 0,
-          solved INTEGER NOT NULL DEFAULT 0,
+          score INTEGER NOT NULL DEFAULT 0,
+          complete BOOLEAN NOT NULL DEFAULT FALSE,
+          best INTEGER NOT NULL DEFAULT 0,
+          passed_at TIMESTAMPTZ,
           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-          PRIMARY KEY (school_year, module_key, class_name, student_number)
+          PRIMARY KEY (school_year, module_key, learner_id)
         )
       `;
     })().catch((error) => {
@@ -41,91 +44,100 @@ async function ensureTable() {
   await ready;
 }
 
-export type Cn8AttemptRow = {
-  className: string;
-  studentNumber: number;
-  studentName: string;
+export type Cn8ResultRow = {
+  learnerId: string;
+  learnerName: string;
+  attempt: number;
+  seed: number;
   items: AttemptItems;
-  answered: number;
-  firstCorrect: number;
-  solved: number;
+  score: number;
+  complete: boolean;
+  best: number;
+  passedAt: string | null;
   updatedAt: string;
 };
 
-function toRow(r: Record<string, unknown>): Cn8AttemptRow {
+function toRow(r: Record<string, unknown>): Cn8ResultRow {
   return {
-    className: String(r.class_name),
-    studentNumber: Number(r.student_number),
-    studentName: String(r.student_name ?? ""),
+    learnerId: String(r.learner_id),
+    learnerName: String(r.learner_name ?? ""),
+    attempt: Number(r.attempt),
+    seed: Number(r.seed),
     items: (typeof r.items === "string" ? JSON.parse(r.items) : r.items ?? {}) as AttemptItems,
-    answered: Number(r.answered),
-    firstCorrect: Number(r.first_correct),
-    solved: Number(r.solved),
+    score: Number(r.score),
+    complete: r.complete === true,
+    best: Number(r.best),
+    passedAt: r.passed_at ? new Date(String(r.passed_at)).toISOString() : null,
     updatedAt: new Date(String(r.updated_at)).toISOString(),
   };
 }
 
-export async function getCn8Attempt(schoolYear: string, moduleKey: string, className: string, studentNumber: number) {
+export async function getCn8Result(schoolYear: string, moduleKey: string, learnerId: string) {
   await ensureTable();
   const sql = getSql();
   const rows = await sql`
-    SELECT * FROM cn8_check_attempts
-    WHERE school_year = ${schoolYear} AND module_key = ${moduleKey} AND class_name = ${className} AND student_number = ${studentNumber}
+    SELECT * FROM cn8_scorm_results
+    WHERE school_year = ${schoolYear} AND module_key = ${moduleKey} AND learner_id = ${learnerId}
   `;
   return rows[0] ? toRow(rows[0]) : null;
 }
 
-export async function saveCn8Attempt(input: {
-  schoolYear: string; moduleKey: string; className: string; studentNumber: number; studentName: string;
-  items: AttemptItems; answered: number; firstCorrect: number; solved: number;
+export async function saveCn8Result(input: {
+  schoolYear: string; moduleKey: string; learnerId: string; learnerName: string;
+  attempt: number; seed: number; items: AttemptItems; score: number; complete: boolean; perfect: boolean;
 }) {
   await ensureTable();
   const sql = getSql();
+  const best = input.complete ? input.score : 0;
   const rows = await sql`
-    INSERT INTO cn8_check_attempts (school_year, module_key, class_name, student_number, student_name, items, answered, first_correct, solved)
-    VALUES (${input.schoolYear}, ${input.moduleKey}, ${input.className}, ${input.studentNumber}, ${input.studentName},
-      ${JSON.stringify(input.items)}::jsonb, ${input.answered}, ${input.firstCorrect}, ${input.solved})
-    ON CONFLICT (school_year, module_key, class_name, student_number) DO UPDATE SET
-      student_name = EXCLUDED.student_name,
+    INSERT INTO cn8_scorm_results (school_year, module_key, learner_id, learner_name, attempt, seed, items, score, complete, best, passed_at)
+    VALUES (${input.schoolYear}, ${input.moduleKey}, ${input.learnerId}, ${input.learnerName}, ${input.attempt}, ${input.seed},
+      ${JSON.stringify(input.items)}::jsonb, ${input.score}, ${input.complete}, ${best}, ${input.perfect ? new Date().toISOString() : null})
+    ON CONFLICT (school_year, module_key, learner_id) DO UPDATE SET
+      learner_name = CASE WHEN EXCLUDED.learner_name <> '' THEN EXCLUDED.learner_name ELSE cn8_scorm_results.learner_name END,
+      attempt = EXCLUDED.attempt,
+      seed = EXCLUDED.seed,
       items = EXCLUDED.items,
-      answered = EXCLUDED.answered,
-      first_correct = EXCLUDED.first_correct,
-      solved = EXCLUDED.solved,
+      score = EXCLUDED.score,
+      complete = EXCLUDED.complete,
+      best = GREATEST(cn8_scorm_results.best, EXCLUDED.best),
+      passed_at = COALESCE(cn8_scorm_results.passed_at, EXCLUDED.passed_at),
       updated_at = NOW()
+    WHERE EXCLUDED.attempt >= cn8_scorm_results.attempt
     RETURNING *
   `;
-  return toRow(rows[0]);
+  return rows[0] ? toRow(rows[0]) : null;
 }
 
-export async function listCn8Attempts(schoolYear: string, moduleKey: string, className: string) {
+export async function listCn8Results(schoolYear: string, moduleKey: string) {
   await ensureTable();
   const sql = getSql();
   const rows = await sql`
-    SELECT * FROM cn8_check_attempts
-    WHERE school_year = ${schoolYear} AND module_key = ${moduleKey} AND class_name = ${className}
-    ORDER BY student_number
+    SELECT * FROM cn8_scorm_results
+    WHERE school_year = ${schoolYear} AND module_key = ${moduleKey}
+    ORDER BY learner_name, learner_id
   `;
   return rows.map(toRow);
 }
 
-/** Các lớp đã có học sinh làm bài trong năm học, kèm số bài theo từng module. */
-export async function listCn8Classes(schoolYear: string) {
+/** Số học sinh đã làm theo từng module. */
+export async function countCn8Results(schoolYear: string) {
   await ensureTable();
   const sql = getSql();
   const rows = await sql`
-    SELECT class_name, module_key, COUNT(*)::int AS n FROM cn8_check_attempts
+    SELECT module_key, COUNT(*)::int AS n, COUNT(passed_at)::int AS passed FROM cn8_scorm_results
     WHERE school_year = ${schoolYear}
-    GROUP BY class_name, module_key
-    ORDER BY class_name
+    GROUP BY module_key
   `;
-  return rows.map((r) => ({ className: String(r.class_name), moduleKey: String(r.module_key), count: Number(r.n) }));
+  return rows.map((r) => ({ moduleKey: String(r.module_key), count: Number(r.n), passed: Number(r.passed) }));
 }
 
-export async function resetCn8Class(schoolYear: string, moduleKey: string, className: string) {
+export async function deleteCn8Results(schoolYear: string, moduleKey: string, learnerId?: string) {
   await ensureTable();
   const sql = getSql();
-  await sql`
-    DELETE FROM cn8_check_attempts
-    WHERE school_year = ${schoolYear} AND module_key = ${moduleKey} AND class_name = ${className}
-  `;
+  if (learnerId) {
+    await sql`DELETE FROM cn8_scorm_results WHERE school_year = ${schoolYear} AND module_key = ${moduleKey} AND learner_id = ${learnerId}`;
+  } else {
+    await sql`DELETE FROM cn8_scorm_results WHERE school_year = ${schoolYear} AND module_key = ${moduleKey}`;
+  }
 }

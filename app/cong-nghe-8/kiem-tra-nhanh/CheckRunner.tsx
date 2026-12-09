@@ -2,63 +2,121 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  describeAnswer, gradeAnswer, gradeGrid, isAnswerComplete, maxTries, readyThreshold, summarizeItems,
-  type AttemptItems, type CheckModule, type DrawnSeg, type GridQ, type Question,
+  QTYPE_LABEL, buildPaper, describeAnswer, fullCreditTries, gradeAnswer, gradeGrid, isAnswerComplete, itemPoints, maxTries, newSeed, summarizeItems,
+  type AttemptItems, type DrawnSeg, type GridQ, type Question,
 } from "@/lib/cn8-checks";
+import { getCheckModule } from "@/lib/cn8-modules";
 import CheckFigure from "./CheckFigure";
 import GridSketch from "./GridSketch";
+import { FillInput, HotspotInput, NumBox, PlaceInput, RulerInput, TfInput } from "./inputs";
 
-type Identity = { className: string; studentNumber: string; studentName: string };
 type SaveState = "idle" | "saving" | "saved" | "error";
-
-const ID_KEY = "cn8-check-identity";
-
-/** Hoán vị cố định theo chuỗi (để mọi học sinh thấy cùng thứ tự, khác thứ tự đáp án). */
-function shuffled(n: number, seed: string) {
-  let h = 2166136261;
-  for (const ch of seed) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
-  const idx = Array.from({ length: n }, (_, i) => i);
-  for (let i = n - 1; i > 0; i--) {
-    h = Math.imul(h ^ (h >>> 13), 1274126177);
-    const j = Math.abs(h) % (i + 1);
-    [idx[i], idx[j]] = [idx[j], idx[i]];
-  }
-  if (n > 1 && idx.every((v, i) => v === i)) idx.push(idx.shift()!);
-  return idx;
-}
+type Learner = { id: string; name: string };
+type Progress = { seed: number; attempt: number; items: AttemptItems; best: number; passed: boolean };
+type Mode = "detecting" | "scorm" | "practice";
 
 const letter = (i: number) => String.fromCharCode(65 + i);
+const storeKey = (k: string) => `cn8-check:${k}`;
 
-export default function CheckRunner({ mod }: { mod: CheckModule }) {
-  const [id, setId] = useState<Identity>({ className: "", studentNumber: "", studentName: "" });
-  const [started, setStarted] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [idError, setIdError] = useState("");
-  const [items, setItems] = useState<AttemptItems>({});
+/** Thu gọn tiến độ để gửi vào cmi.suspend_data (SCORM 1.2 giới hạn 4096 kí tự). */
+function packSuspend(p: Progress) {
+  const i: Record<string, [number, number, number]> = {};
+  for (const [k, r] of Object.entries(p.items)) i[k] = [r.tries, r.ok ? 1 : 0, r.firstOk ? 1 : 0];
+  return JSON.stringify({ s: p.seed, a: p.attempt, b: p.best, p: p.passed ? 1 : 0, i });
+}
+function unpackSuspend(raw: string): Progress | null {
+  try {
+    const o = JSON.parse(raw);
+    if (!o || typeof o.s !== "number") return null;
+    const items: AttemptItems = {};
+    for (const [k, v] of Object.entries(o.i ?? {})) {
+      const [tries, ok, firstOk] = v as number[];
+      items[k] = { first: "", tries, ok: ok === 1, firstOk: firstOk === 1, revealed: false };
+    }
+    return { seed: o.s, attempt: Number(o.a) || 1, items, best: Number(o.b) || 0, passed: o.p === 1 };
+  } catch {
+    return null;
+  }
+}
+
+export default function CheckRunner({ moduleKey }: { moduleKey: string }) {
+  const mod = getCheckModule(moduleKey)!;
+  const [mode, setMode] = useState<Mode>("detecting");
+  const [learner, setLearner] = useState<Learner | null>(null);
+  const [restored, setRestored] = useState(false);
+  const [prog, setProg] = useState<Progress | null>(null);
   const [answers, setAnswers] = useState<Record<string, unknown>>({});
   const [current, setCurrent] = useState(0);
   const [save, setSave] = useState<SaveState>("idle");
-  const pending = useRef<AttemptItems | null>(null);
+  const pending = useRef<Progress | null>(null);
+  const suspendRef = useRef<string>("");
 
+  const seed = prog?.seed ?? 0;
+  const paper = useMemo(() => (seed ? buildPaper(mod, seed) : []), [mod, seed]);
+
+  /* ---------- nhận biết đang chạy trong gói SCORM (Canvas) hay mở trực tiếp */
   useEffect(() => {
-    const t = window.setTimeout(() => {
-      try {
-        const raw = JSON.parse(localStorage.getItem(ID_KEY) || "null");
-        if (raw && typeof raw === "object") setId({ className: String(raw.className ?? ""), studentNumber: String(raw.studentNumber ?? ""), studentName: String(raw.studentName ?? "") });
-      } catch { /* bỏ qua */ }
-    }, 0);
-    return () => window.clearTimeout(t);
-  }, []);
+    const embedded = new URLSearchParams(window.location.search).has("scorm") && window.parent !== window;
+    if (embedded) document.documentElement.classList.add("ck-embed");
+    let done = false;
+    const finish = (m: Mode, l: Learner | null, suspend = "") => {
+      if (done) return;
+      done = true;
+      suspendRef.current = suspend;
+      setLearner(l);
+      setMode(m);
+    };
+    const onMsg = (ev: MessageEvent) => {
+      if (ev.source !== window.parent || !ev.data || ev.data.type !== "cn8-init") return;
+      const id = typeof ev.data.learnerId === "string" ? ev.data.learnerId.slice(0, 64) : "";
+      const name = typeof ev.data.learnerName === "string" ? ev.data.learnerName.slice(0, 80) : "";
+      finish(id ? "scorm" : "practice", id ? { id, name } : null, typeof ev.data.suspend === "string" ? ev.data.suspend : "");
+    };
+    window.addEventListener("message", onMsg);
+    if (embedded) window.parent.postMessage({ type: "cn8", event: "ready", module: moduleKey }, "*");
+    const t = window.setTimeout(() => finish("practice", null), embedded ? 4000 : 0);
+    return () => { window.removeEventListener("message", onMsg); window.clearTimeout(t); };
+  }, [moduleKey]);
 
+  /* ---------- khôi phục bài đang làm */
+  useEffect(() => {
+    if (mode === "detecting") return;
+    let cancelled = false;
+    (async () => {
+      let p: Progress | null = null;
+      if (mode === "scorm" && learner) {
+        try {
+          const res = await fetch(`/api/cn8-checks?${new URLSearchParams({ module: mod.key, learnerId: learner.id })}`, { cache: "no-store" });
+          const data = await res.json();
+          if (res.ok && data.seed) p = { seed: data.seed, attempt: data.attempt, items: data.items ?? {}, best: data.best ?? 0, passed: Boolean(data.passed) };
+        } catch { /* dùng suspend_data */ }
+        if (!p && suspendRef.current) p = unpackSuspend(suspendRef.current);
+      } else {
+        try { p = unpackSuspend(localStorage.getItem(storeKey(mod.key)) ?? ""); } catch { /* bỏ qua */ }
+      }
+      if (cancelled) return;
+      if (p) {
+        const items = p.items;
+        const pp = buildPaper(mod, p.seed);
+        const firstOpen = pp.findIndex((q) => { const r = items[q.id]; return !(r?.ok || r?.revealed || (r?.tries ?? 0) >= maxTries(q.type)); });
+        setCurrent(firstOpen < 0 ? pp.length : firstOpen);
+      }
+      setProg(p);
+      setRestored(true);
+    })();
+    return () => { cancelled = true; };
+  }, [mode, learner, mod]);
+
+  /* ---------- lưu: localStorage / Canvas (SCORM) / máy chủ */
   const flush = useCallback(async () => {
     const data = pending.current;
-    if (!data) return;
+    if (!data || mode !== "scorm" || !learner) return;
     setSave("saving");
     try {
       const res = await fetch("/api/cn8-checks", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ module: mod.key, className: id.className, studentNumber: Number(id.studentNumber), studentName: id.studentName, items: data, website: "" }),
+        body: JSON.stringify({ module: mod.key, learnerId: learner.id, learnerName: learner.name, seed: data.seed, attempt: data.attempt, items: data.items }),
       });
       if (!res.ok) throw new Error();
       if (pending.current === data) pending.current = null;
@@ -66,136 +124,150 @@ export default function CheckRunner({ mod }: { mod: CheckModule }) {
     } catch {
       setSave("error");
     }
-  }, [id, mod.key]);
+  }, [mode, learner, mod.key]);
 
-  // chưa gửi được (mất mạng…): 5 giây sau gửi lại
   useEffect(() => {
     if (save !== "error") return;
     const t = window.setTimeout(() => { void flush(); }, 5000);
     return () => window.clearTimeout(t);
   }, [save, flush]);
 
-  const begin = async () => {
-    const className = id.className.toUpperCase().replace(/\s+/g, "");
-    const n = Number(id.studentNumber);
-    if (!/^[0-9][0-9A-Z.]{1,6}$/.test(className)) { setIdError("Nhập tên lớp, ví dụ 8H03."); return; }
-    if (!Number.isInteger(n) || n < 1 || n > 60) { setIdError("Nhập số thứ tự (STT) của em."); return; }
-    const next = { ...id, className, studentNumber: String(n) };
-    setId(next);
-    localStorage.setItem(ID_KEY, JSON.stringify(next));
-    setIdError("");
-    setLoading(true);
-    try {
-      const res = await fetch(`/api/cn8-checks?${new URLSearchParams({ module: mod.key, className, studentNumber: String(n) })}`, { cache: "no-store" });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
-      const restored = (data.items ?? {}) as AttemptItems;
-      setItems(restored);
-      const firstOpen = mod.questions.findIndex((q) => !(restored[q.id]?.ok || restored[q.id]?.revealed));
-      setCurrent(firstOpen < 0 ? mod.questions.length : firstOpen);
-    } catch {
-      // không kết nối được: vẫn cho làm, sẽ gửi lại sau
-      setItems({});
-      setCurrent(0);
+  const commit = (next: Progress) => {
+    setProg(next);
+    const sum = summarizeItems(mod, next.items);
+    if (mode === "scorm") {
+      window.parent.postMessage({
+        type: "cn8", event: "state", module: mod.key,
+        score: next.best, passed: next.passed, complete: sum.complete, attemptScore: sum.score, suspend: packSuspend(next),
+      }, "*");
+      pending.current = next;
+      void flush();
+    } else {
+      try { localStorage.setItem(storeKey(mod.key), packSuspend(next)); } catch { /* bỏ qua */ }
     }
-    setLoading(false);
-    setStarted(true);
+  };
+
+  const start = () => {
+    commit({ seed: newSeed(), attempt: (prog?.attempt ?? 0) + 1, items: {}, best: prog?.best ?? 0, passed: prog?.passed ?? false });
+    setAnswers({});
+    setCurrent(0);
+    window.scrollTo({ top: 0 });
   };
 
   const check = (q: Question) => {
+    if (!prog) return;
     const v = answers[q.id];
     if (!isAnswerComplete(q, v)) return;
     const ok = gradeAnswer(q, v);
-    const prev = items[q.id];
+    const prev = prog.items[q.id];
     const tries = (prev?.tries ?? 0) + 1;
     const rec = {
       first: prev?.tries ? prev.first : describeAnswer(q, v),
       firstOk: prev?.tries ? prev.firstOk : ok,
       tries,
       ok,
-      revealed: !ok && tries >= maxTries(q),
+      revealed: !ok && tries >= maxTries(q.type),
     };
-    const next = { ...items, [q.id]: rec };
-    setItems(next);
-    pending.current = next;
-    void flush();
+    const items = { ...prog.items, [q.id]: rec };
+    const sum = summarizeItems(mod, items);
+    commit({
+      ...prog, items,
+      best: sum.complete ? Math.max(prog.best, sum.score) : prog.best,
+      passed: prog.passed || (sum.complete && sum.perfect),
+    });
   };
 
-  const sum = summarizeItems(mod, items);
-  const allDone = sum.solved === sum.total;
-  const ready = sum.firstCorrect >= readyThreshold(sum.total);
+  if (!restored) {
+    return <section className="ck-card"><p className="ck-muted">Đang mở bài…</p></section>;
+  }
 
-  if (!started) {
+  if (!prog) {
     return (
-      <section className="ck-card ck-identity">
-        <h2>Thông tin của em</h2>
-        <p>Cô dùng thông tin này để biết em đã hiểu bài chưa. Không tính điểm.</p>
-        <div className="ck-id-grid">
-          <label>Lớp<input value={id.className} onChange={(e) => setId({ ...id, className: e.target.value })} placeholder="8H03" autoCapitalize="characters" maxLength={8} /></label>
-          <label>STT<input value={id.studentNumber} onChange={(e) => setId({ ...id, studentNumber: e.target.value.replace(/\D/g, "") })} inputMode="numeric" placeholder="12" maxLength={2} /></label>
-          <label className="wide">Họ tên (không bắt buộc)<input value={id.studentName} onChange={(e) => setId({ ...id, studentName: e.target.value })} maxLength={60} /></label>
-        </div>
-        {idError ? <p className="ck-err" role="alert">{idError}</p> : null}
-        <button type="button" className="ck-btn primary" onClick={begin} disabled={loading}>{loading ? "Đang mở…" : "Bắt đầu →"}</button>
+      <section className="ck-card ck-start">
+        <h2>{learner ? `Chào ${learner.name || "em"}!` : "Sẵn sàng chưa?"}</h2>
+        <ul className="ck-rules">
+          <li><b>{mod.slots.length} câu</b>, nhiều kiểu: chọn đáp án, bấm vào hình, kéo thước, xếp thẻ, đúng/sai, điền lên hình, vẽ trên lưới.</li>
+          <li>Trả lời sai: đọc gợi ý và sửa thêm 1 lần (câu vẽ được sửa 2 lần) – sửa rồi mới đúng chỉ được ½ điểm câu đó.</li>
+          <li><b>Đúng hết tất cả các câu ngay lần đầu</b> (câu vẽ: trong 2 lần kiểm tra) → <b>được điểm cộng tại lớp</b>.</li>
+          <li>Chưa đúng hết? Làm xong đề thì bấm <b>Làm đề mới</b> – mỗi đề một khác, điểm cao nhất được giữ lại.</li>
+        </ul>
+        {mode === "practice" ? <p className="ck-note-box">Em đang mở bài ngoài Canvas: kết quả chỉ lưu trên máy này và <b>không tính điểm cộng</b>. Muốn được điểm cộng, hãy vào bài từ Module trên Canvas.</p> : null}
+        <button type="button" className="ck-btn primary" onClick={start}>Bắt đầu làm bài →</button>
       </section>
     );
   }
 
+  const sum = summarizeItems(mod, prog.items);
+  const onSummary = current >= paper.length;
+
   return (
     <div className="ck-run">
       <div className="ck-progress">
-        <div className="ck-who"><strong>{id.className} · STT {id.studentNumber}</strong>{id.studentName ? <span>{id.studentName}</span> : null}</div>
+        <div className="ck-who">
+          <strong>{learner?.name || "Luyện tập (ngoài Canvas)"}</strong>
+          <span>Đề số {prog.attempt}{prog.passed ? " · ĐÃ ĐẠT ĐIỂM CỘNG ✓" : ""}</span>
+        </div>
         <nav className="ck-dots" aria-label="Các câu hỏi">
-          {mod.questions.map((q, i) => {
-            const r = items[q.id];
-            const st = !r ? "" : r.ok && r.firstOk ? "ok" : r.ok ? "retry" : r.revealed ? "bad" : "try";
+          {paper.map((q, i) => {
+            const r = prog.items[q.id];
+            const p = itemPoints(q.type, r);
+            const st = !r ? "" : p === 1 ? "ok" : r.ok ? "retry" : r.revealed ? "bad" : "try";
             return <button key={q.id} type="button" className={`ck-dot ${st} ${i === current ? "cur" : ""}`} onClick={() => setCurrent(i)} aria-label={`Câu ${i + 1}`}>{i + 1}</button>;
           })}
-          <button type="button" className={`ck-dot sum ${current === mod.questions.length ? "cur" : ""}`} onClick={() => setCurrent(mod.questions.length)} aria-label="Tổng kết">★</button>
+          <button type="button" className={`ck-dot sum ${onSummary ? "cur" : ""}`} onClick={() => setCurrent(paper.length)} aria-label="Tổng kết">★</button>
         </nav>
-        <span className={`ck-save ${save}`}>{save === "saving" ? "Đang lưu…" : save === "saved" ? "Đã gửi cô ✓" : save === "error" ? "Chưa gửi được – đang thử lại" : ""}</span>
+        <span className={`ck-save ${save}`}>{mode !== "scorm" ? "" : save === "saving" ? "Đang lưu…" : save === "saved" ? "Đã lưu ✓" : save === "error" ? "Chưa lưu được – đang thử lại" : ""}</span>
       </div>
 
-      {current < mod.questions.length ? (
+      {!onSummary ? (
         <QuestionCard
-          key={mod.questions[current].id}
-          q={mod.questions[current]}
+          key={`${prog.seed}-${paper[current].id}`}
+          q={paper[current]}
           index={current}
-          total={mod.questions.length}
-          rec={items[mod.questions[current].id]}
-          value={answers[mod.questions[current].id]}
-          onChange={(v) => setAnswers((a) => ({ ...a, [mod.questions[current].id]: v }))}
-          onCheck={() => check(mod.questions[current])}
+          total={paper.length}
+          rec={prog.items[paper[current].id]}
+          value={answers[paper[current].id]}
+          onChange={(v) => setAnswers((a) => ({ ...a, [paper[current].id]: v }))}
+          onCheck={() => check(paper[current])}
           onNext={() => {
-            const after = mod.questions.findIndex((q, i) => i > current && !(items[q.id]?.ok || items[q.id]?.revealed));
-            const before = mod.questions.findIndex((q) => !(items[q.id]?.ok || items[q.id]?.revealed));
-            setCurrent(after >= 0 ? after : before >= 0 ? before : mod.questions.length);
+            const open = (q: Question) => { const r = prog.items[q.id]; return !(r?.ok || r?.revealed); };
+            const after = paper.findIndex((q, i) => i > current && open(q));
+            const before = paper.findIndex(open);
+            setCurrent(after >= 0 ? after : before >= 0 ? before : paper.length);
             window.scrollTo({ top: 0, behavior: "smooth" });
           }}
         />
       ) : (
-        <section className={`ck-card ck-summary ${allDone ? (ready ? "ready" : "review") : ""}`}>
-          <small>TỔNG KẾT</small>
-          <h2>Đúng ngay lần đầu: {sum.firstCorrect}/{sum.total} câu</h2>
-          {!allDone ? (
-            <p>Em còn {sum.total - sum.solved} câu chưa xong. Bấm số câu ở trên để làm tiếp.</p>
-          ) : ready ? (
-            <p><strong>Em đã sẵn sàng thực hành.</strong> Hãy chuẩn bị dụng cụ và chờ cô phát đề.</p>
+        <section className={`ck-card ck-summary ${sum.complete ? (sum.perfect ? "ready" : "review") : ""}`}>
+          <small>TỔNG KẾT · ĐỀ SỐ {prog.attempt}</small>
+          {sum.complete && sum.perfect ? (
+            <div className="ck-win" role="status">
+              <strong>🎉 Đúng hết {sum.total}/{sum.total} câu!</strong>
+              <span>{mode === "scorm" ? <>Em đã đạt <b>điểm cộng</b>. Kết quả đã gửi lên Canvas.</> : <>Giỏi lắm! (Bài làm ngoài Canvas không được ghi điểm cộng.)</>}</span>
+            </div>
           ) : (
-            <p><strong>Em nên xem lại các câu đánh dấu đỏ/cam</strong> (đọc lại giải thích) trước khi vẽ. Cô sẽ nhắc thêm phần này.</p>
+            <h2>Điểm đề này: {sum.complete ? sum.score : "…"} / 100 · đúng trọn {sum.full}/{sum.total} câu</h2>
           )}
+          {!sum.complete ? (
+            <p>Em còn {sum.total - sum.solved} câu chưa xong. Bấm số câu ở trên để làm tiếp.</p>
+          ) : !sum.perfect ? (
+            <p>{prog.passed ? "Em đã đạt điểm cộng ở đề trước. " : "Chưa đúng hết nên chưa có điểm cộng. "}Đọc lại giải thích ở các câu màu cam/đỏ, rồi làm một đề mới.</p>
+          ) : null}
+          <p className="ck-muted">Điểm cao nhất: <b>{prog.best}</b>/100{prog.passed ? " · Đã đạt điểm cộng ✓" : ""}</p>
           <ul className="ck-sum-list">
-            {mod.questions.map((q, i) => {
-              const r = items[q.id];
+            {paper.map((q, i) => {
+              const r = prog.items[q.id];
+              const p = itemPoints(q.type, r);
               return (
-                <li key={q.id} className={!r ? "" : r.firstOk ? "ok" : r.ok ? "retry" : "bad"}>
+                <li key={q.id} className={!r ? "" : p === 1 ? "ok" : r.ok ? "retry" : "bad"}>
                   <button type="button" onClick={() => setCurrent(i)}>Câu {i + 1}</button>
                   <span>{q.skill}</span>
-                  <em>{!r ? "chưa làm" : r.firstOk ? "đúng ngay" : r.ok ? `đúng sau ${r.tries} lần` : r.revealed ? "đã xem đáp án" : "đang làm"}</em>
+                  <em>{!r ? "chưa làm" : p === 1 ? "đúng" : r.ok ? "sửa rồi đúng (½)" : r.revealed ? "đã xem đáp án" : "đang làm"}</em>
                 </li>
               );
             })}
           </ul>
+          {sum.complete ? <button type="button" className={`ck-btn ${sum.perfect ? "" : "primary"}`} onClick={start}>{sum.perfect ? "Luyện thêm một đề khác" : "Làm đề mới →"}</button> : null}
         </section>
       )}
     </div>
@@ -217,22 +289,23 @@ function QuestionCard({ q, index, total, rec, value, onChange, onCheck, onNext }
   const change = (v: unknown) => { setDirty(true); onChange(v); };
   const doCheck = () => { setDirty(false); onCheck(); };
   const complete = isAnswerComplete(q, value);
-  const triesLeft = maxTries(q) - (rec?.tries ?? 0);
+  const triesLeft = maxTries(q.type) - (rec?.tries ?? 0);
+  const full = rec?.ok && rec.tries <= fullCreditTries(q.type);
 
   return (
     <section className="ck-card ck-q">
       <header className="ck-q-head">
-        <small>CÂU {index + 1}/{total} · {q.skill.toUpperCase()}</small>
+        <small>CÂU {index + 1}/{total} · {QTYPE_LABEL[q.type].toUpperCase()} · {q.skill.toUpperCase()}</small>
         <h2>{q.prompt}</h2>
       </header>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {q.img ? <img className="ck-img" src={q.img.src} alt={q.img.alt} style={{ maxWidth: q.img.maxW ?? 420 }} /> : null}
-      {q.fig ? <CheckFigure fig={q.fig} /> : null}
+      {q.fig && !(q.type === "place" && q.board) ? <CheckFigure fig={q.fig} label="Hình của câu hỏi" /> : null}
 
       <AnswerInput q={q} value={value} onChange={change} disabled={done} reveal={showAnswer} />
 
       {rec?.ok ? (
-        <div className="ck-fb ok" role="status"><strong>{rec.firstOk ? "Chính xác!" : "Đúng rồi!"}</strong> {q.explain}</div>
+        <div className="ck-fb ok" role="status"><strong>{full ? "Chính xác!" : "Đúng rồi (sau khi sửa – ½ điểm)."}</strong> {q.explain}</div>
       ) : showAnswer ? (
         <div className="ck-fb shown" role="status"><strong>Đáp án:</strong> {q.explain}</div>
       ) : wrongNow ? (
@@ -265,9 +338,6 @@ function GridVerdictLine({ q, value }: { q: GridQ; value: DrawnSeg[] }) {
 }
 
 function AnswerInput({ q, value, onChange, disabled, reveal }: { q: Question; value: unknown; onChange: (v: unknown) => void; disabled: boolean; reveal: boolean }) {
-  const rightOrder = useMemo(() => (q.type === "match" ? shuffled(q.right.length, q.id) : []), [q]);
-  const orderShuffle = useMemo(() => (q.type === "order" ? shuffled(q.items.length, q.id) : []), [q]);
-
   switch (q.type) {
     case "choice":
     case "multi": {
@@ -302,51 +372,17 @@ function AnswerInput({ q, value, onChange, disabled, reveal }: { q: Question; va
     case "number":
       return (
         <div className="ck-num">
-          <input
-            type="text"
-            inputMode="decimal"
-            value={typeof value === "number" ? String(value).replace(".", ",") : (value as string) ?? ""}
-            onChange={(e) => {
-              const t = e.target.value.replace(/[^0-9.,-]/g, "");
-              const n = Number(t.replace(",", "."));
-              onChange(t === "" ? undefined : t.endsWith(",") || t.endsWith(".") || Number.isNaN(n) ? t : n);
-            }}
-            disabled={disabled}
-            aria-label="Đáp số"
-            placeholder="?"
-          />
+          <NumBox value={value} onChange={onChange} disabled={disabled} label="Đáp số" />
           {q.unit ? <span>{q.unit}</span> : null}
           {reveal ? <em className="ck-right-val">Đáp số đúng: {q.answer} {q.unit}</em> : null}
         </div>
       );
-    case "match": {
-      const sel = (value as number[]) ?? Array(q.left.length).fill(-1);
-      return (
-        <div className="ck-match">
-          {q.left.map((l, i) => (
-            <div key={i} className={`ck-match-row ${reveal && sel[i] !== q.answer[i] ? "fix" : ""}`}>
-              <div className="ck-match-left">{l.fig ? <CheckFigure fig={l.fig} label={`Kí hiệu ${i + 1}`} /> : null}{l.text ? <span>{l.text}</span> : <b>{i + 1}</b>}</div>
-              <select
-                value={sel[i] ?? -1}
-                disabled={disabled}
-                onChange={(e) => { const nx = [...sel]; nx[i] = Number(e.target.value); onChange(nx); }}
-                aria-label={`Ghép cho mục ${i + 1}`}
-              >
-                <option value={-1}>— chọn —</option>
-                {rightOrder.map((r) => <option key={r} value={r}>{q.right[r]}</option>)}
-              </select>
-              {reveal ? <em className="ck-right-val">→ {q.right[q.answer[i]]}</em> : null}
-            </div>
-          ))}
-        </div>
-      );
-    }
     case "order": {
       const seq = (value as number[]) ?? [];
       return (
         <div className="ck-order">
           <div className="ck-order-pool">
-            {orderShuffle.map((it) => (
+            {q.mix.map((it) => (
               <button key={it} type="button" className="ck-opt" disabled={disabled || seq.includes(it)} onClick={() => onChange([...seq, it])}>{q.items[it]}</button>
             ))}
           </div>
@@ -359,6 +395,11 @@ function AnswerInput({ q, value, onChange, disabled, reveal }: { q: Question; va
         </div>
       );
     }
+    case "place": return <PlaceInput q={q} value={value as number[] | undefined} onChange={onChange} disabled={disabled} reveal={reveal} />;
+    case "hotspot": return <HotspotInput q={q} value={value as string[] | undefined} onChange={onChange} disabled={disabled} reveal={reveal} />;
+    case "tf": return <TfInput q={q} value={value as (boolean | undefined)[] | undefined} onChange={onChange} disabled={disabled} reveal={reveal} />;
+    case "fill": return <FillInput q={q} value={value as unknown[] | undefined} onChange={onChange} disabled={disabled} reveal={reveal} />;
+    case "ruler": return <RulerInput q={q} value={value as number | undefined} onChange={onChange} disabled={disabled} reveal={reveal} />;
     case "grid":
       return <GridSketch q={q} value={(value as DrawnSeg[]) ?? []} onChange={onChange} disabled={disabled} showExpected={reveal} />;
   }

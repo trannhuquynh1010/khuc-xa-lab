@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { checkModules, getCheckModule } from "@/lib/cn8-checks";
+import { checkModules, getCheckModule } from "@/lib/cn8-modules";
 import CheckRunner from "../CheckRunner";
 import "../../projection.css";
 import "../../checks.css";
@@ -26,7 +26,7 @@ export default async function CheckPage({ params }: { params: Promise<{ module: 
         <h1>{mod.title}</h1>
         <p>{mod.intro}</p>
       </header>
-      <CheckRunner mod={mod} />
+      <CheckRunner moduleKey={mod.key} />
     </main>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type PointerEvent } from "react";
-import { GRID_STYLE_LABEL, type DrawnSeg, type GridQ, type GridSeg, type GridStyle } from "@/lib/cn8-checks";
+import { GRID_STYLE_LABEL, alignDrawn, type DrawnSeg, type GridQ, type GridSeg, type GridStyle } from "@/lib/cn8-checks";
 
 // Lưới vẽ: chọn loại nét, bấm điểm đầu rồi điểm cuối để kẻ (tự nắn thẳng ngang/đứng).
 // Sau mỗi đoạn, điểm cuối thành điểm đầu của đoạn tiếp theo; bấm lại điểm đang chọn để dừng.
@@ -30,6 +30,13 @@ export default function GridSketch({ q, value, onChange, disabled, showExpected 
   const [start, setStart] = useState<[number, number] | null>(null);
   const [hover, setHover] = useState<[number, number] | null>(null);
   const W = M * 2 + q.cols * CELL, H = M * 2 + q.rows * CELL;
+  // câu chấm không phụ thuộc vị trí: dời đáp án về chỗ học sinh đã vẽ
+  let sx = 0, sy = 0;
+  if (showExpected && q.free && value.length) {
+    const al = alignDrawn(q, value);
+    sx = value[0][0] - al[0][0];
+    sy = value[0][1] - al[0][1];
+  }
 
   const toGrid = (e: PointerEvent<SVGSVGElement>) => {
     const svg = svgRef.current;
@@ -108,7 +115,7 @@ export default function GridSketch({ q, value, onChange, disabled, showExpected 
         <g className="ck-grid-lines">{vlines}{hlines}</g>
         {dots}
         <g className="ck-guide">{(q.guide ?? []).map((s: GridSeg, i) => segLine(`g${i}`, s.a[0], s.a[1], s.b[0], s.b[1], s.k, q.rows))}</g>
-        {showExpected ? <g className="ck-expected">{q.expect.map((s, i) => segLine(`e${i}`, s.a[0], s.a[1], s.b[0], s.b[1], s.k, q.rows))}</g> : null}
+        {showExpected ? <g className="ck-expected">{q.expect.map((s, i) => segLine(`e${i}`, s.a[0] + sx, s.a[1] + sy, s.b[0] + sx, s.b[1] + sy, s.k, q.rows))}</g> : null}
         <g className="ck-drawn">{value.map(([x1, y1, x2, y2, k], i) => segLine(i, x1, y1, x2, y2, k, q.rows))}</g>
         {start && hover && tool !== "erase" ? <g className="ck-preview">{segLine("p", start[0], start[1], hover[0], hover[1], tool, q.rows)}</g> : null}
         {start ? <circle cx={M + start[0] * CELL} cy={M + (q.rows - start[1]) * CELL} r={5} className="ck-start" /> : null}
