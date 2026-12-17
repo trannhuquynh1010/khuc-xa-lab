@@ -77,6 +77,13 @@ export const activityDefinitions = [
     description: "Khảo sát chất liệu, chiều dài và tiết diện.",
   },
   {
+    key: "magnet-train",
+    symbol: "N S",
+    shortLabel: "Tàu điện từ",
+    label: "Giải mã tàu điện từ",
+    description: "Lắp pin và nam châm cho tàu chạy.",
+  },
+  {
     key: "hk1-review",
     symbol: "✎",
     shortLabel: "Ôn thi HK1",

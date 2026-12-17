@@ -10,6 +10,7 @@ import PresentationToolbar from "../PresentationToolbar";
 import PhysicsBrand from "../../../PhysicsBrand";
 import LensPathExplorer from "../../../LensPathExplorer";
 import DragonflyBalanceExplorer from "../../../DragonflyBalanceExplorer";
+import MagnetTrainSimulator from "../../../MagnetTrainSimulator";
 import Hk1ReviewDashboard from "../../Hk1ReviewDashboard";
 
 export const dynamic = "force-dynamic";
@@ -47,6 +48,9 @@ export default async function PresentationPage({ params, searchParams }: { param
   } else if (activity === "dragonfly-balance") {
     groupLabel = "Giáo viên dẫn dắt · 4 chặng";
     latestResult = <DragonflyBalanceExplorer presentation />;
+  } else if (activity === "magnet-train") {
+    groupLabel = "Lắp pin và nam châm, cho tàu chạy";
+    latestResult = <MagnetTrainSimulator presentation />;
   } else {
     groupLabel = "Giáo viên dẫn dắt · 4 chặng";
     latestResult = <LensPathExplorer presentation />;

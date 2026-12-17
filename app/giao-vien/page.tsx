@@ -43,7 +43,7 @@ export default async function TeacherPage({ searchParams }: { searchParams: Prom
   const selectedClass = isClassName(params.class) ? params.class : selectedKey === "refraction" ? "9H04" : "9H01";
   const selectedYear = isSchoolYear(params.year) ? params.year : getCurrentSchoolYear();
   const definition = getActivityDefinition(selectedKey);
-  const activityDataPromise = selectedKey === "optics-game" || selectedKey === "optics-review" || selectedKey === "optics-ai-review" || selectedKey === "lens-ai-review" || selectedKey === "lenses" || selectedKey === "total-internal-reflection" || selectedKey === "dragonfly-balance" || selectedKey === "hk1-review" ? null : loadTeacherActivityData(selectedKey, selectedYear, selectedClass);
+  const activityDataPromise = selectedKey === "optics-game" || selectedKey === "optics-review" || selectedKey === "optics-ai-review" || selectedKey === "lens-ai-review" || selectedKey === "lenses" || selectedKey === "total-internal-reflection" || selectedKey === "dragonfly-balance" || selectedKey === "magnet-train" || selectedKey === "hk1-review" ? null : loadTeacherActivityData(selectedKey, selectedYear, selectedClass);
   const quizSummaryPromise = selectedKey === "refraction" && isRefractionQuizClassName(selectedClass)
     ? getRefractionQuizClassSummary(selectedYear, selectedClass)
     : null;
@@ -170,6 +170,15 @@ export default async function TeacherPage({ searchParams }: { searchParams: Prom
           </div>
           <div className="lens-teacher-stage-list">
             {["Đặt lên điểm tựa", "Tìm trọng tâm", "Vì sao tự hồi phục", "Ứng dụng thực tế"].map((item, index) => <span key={item}><b>{index + 1}</b>{item}</span>)}
+          </div>
+        </section>
+      ) : null}
+
+      {selectedKey === "magnet-train" ? (
+        <section className="class-progress-panel">
+          <div className="class-progress-header">
+            <div><p className="eyebrow">MÔ PHỎNG</p><h2>Lắp pin và nam châm cho tàu chạy</h2><p>Dùng ở phần giải mã cuối tiết 1 chương Điện từ. Học sinh làm đủ 3 nhiệm vụ thì câu hỏi rút ra quy tắc sẽ hiện. Bấm Trình chiếu để làm mẫu trên màn hình lớp.</p></div>
+            <span className="mastery-chip">Không thu dữ liệu lớp</span>
           </div>
         </section>
       ) : null}

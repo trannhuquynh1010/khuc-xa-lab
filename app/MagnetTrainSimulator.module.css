@@ -1,0 +1,93 @@
+.sim { display: grid; gap: 14px; min-width: 0; padding: 20px; border: 1.5px solid var(--ink); border-radius: 24px; background: var(--paper); }
+.sim h3 { margin: 0 0 9px; font-size: .95rem; }
+.sim h3 small { margin-left: 8px; color: var(--muted); font-size: .76rem; font-weight: 600; }
+
+.missions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; margin: 0; padding: 0; list-style: none; }
+.missions li { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border: 1.3px solid var(--soft-line); border-radius: 14px; background: #fff; font-size: .82rem; font-weight: 700; line-height: 1.35; }
+.missions b { display: grid; place-items: center; flex: 0 0 28px; height: 28px; border-radius: 50%; background: var(--cream); font-size: .8rem; }
+.missions .missionDone { border-color: var(--success); background: #effae9; }
+.missionDone b { color: #fff; background: var(--success); }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.track { overflow: hidden; border-radius: 18px; background: #f3eee4; }
+.track svg { display: block; width: 100%; height: auto; }
+.station { fill: var(--ink); font-size: 36px; font-weight: 900; text-anchor: middle; }
+.coilBack, .coilFront, .coilActive { fill: none; stroke-linecap: round; }
+.coilBack { stroke: #dcb08d; stroke-width: 4; }
+.coilFront { stroke: #b8692e; stroke-width: 4.5; opacity: .5; }
+.coilActive { stroke: #f09a00; stroke-width: 5.5; opacity: .75; }
+.coilBack.enameled { stroke: #cba7a2; }
+.coilFront.enameled { stroke: #7a2f2a; }
+.north { fill: #d62828; }
+.south { fill: #1d5fbf; }
+.partOutline { fill: none; stroke: rgba(23, 23, 23, .55); stroke-width: 1.5; }
+.poleText, .signText { fill: #fff; font-size: 26px; font-weight: 900; text-anchor: middle; }
+.signText { font-size: 36px; }
+.batteryBody { fill: #333f48; }
+.batteryPlus { fill: #d98b1f; }
+.force path { fill: none; stroke: #c42d21; stroke-width: 9; }
+.force .forceHead { fill: #c42d21; stroke: none; }
+.force text { fill: #a32117; font-size: 22px; font-weight: 800; text-anchor: middle; }
+.coilNorth, .coilSouth { font-size: 30px; font-weight: 900; text-anchor: middle; }
+.coilNorth { fill: #c42d21; }
+.coilSouth { fill: #1d5fbf; }
+.coilCaption { fill: #6b4a08; font-size: 19px; font-weight: 700; text-anchor: middle; }
+
+.feedback { min-height: 76px; display: flex; align-items: center; padding: 12px 16px; border-radius: 14px; background: var(--cream); }
+.feedback p { margin: 0; font-size: .9rem; line-height: 1.5; }
+.feedback[data-tone="good"] { background: #e2f6d8; }
+.feedback[data-tone="wait"] { background: #ffe9e0; }
+
+.bench { display: grid; grid-template-columns: minmax(220px, .8fr) minmax(0, 1.4fr); gap: 18px; }
+.trayParts, .slots { display: flex; gap: 9px; }
+.part { display: grid; flex: 1; justify-items: center; gap: 5px; min-width: 0; padding: 10px; border: 1.5px solid var(--ink); border-radius: 14px; color: var(--ink); background: #fff; font-size: .8rem; font-weight: 800; cursor: grab; touch-action: none; }
+.part svg { height: 74px; max-width: 100%; }
+.part:disabled { opacity: .35; cursor: default; }
+.slot { position: relative; flex: 1 1 0; min-width: 0; height: 122px; border: 2px dashed #a49b8d; border-radius: 14px; background: #fff; }
+.slotWide { flex-grow: 1.8; }
+.slotFilled { border-style: solid; border-color: var(--ink); }
+.slotTarget { border-color: var(--success); background: #effae9; }
+.slotMain { display: grid; place-items: center; width: 100%; height: 100%; padding: 8px; border: 0; border-radius: 12px; color: var(--muted); background: transparent; font-size: .8rem; font-weight: 700; cursor: pointer; }
+.slotMain svg { max-width: 100%; max-height: 100px; }
+.remove { position: absolute; top: -9px; right: -7px; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1.5px solid var(--ink); border-radius: 50%; color: var(--ink); background: var(--paper); font-size: 1.1rem; font-weight: 800; line-height: 1; cursor: pointer; }
+
+.controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.wire { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin: 0 auto 0 0; padding: 0; border: 0; font-size: .85rem; font-weight: 700; }
+.wire legend { float: left; margin-right: 4px; padding: 0; color: var(--muted); }
+.wire label { display: inline-flex; gap: 6px; align-items: center; min-height: 40px; cursor: pointer; }
+.wire input { width: 18px; height: 18px; margin: 0; accent-color: var(--ink); }
+
+.quiz { padding: 16px; border-radius: 16px; background: #eee9ff; }
+.quizOptions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+.quizOptions button { min-height: 52px; padding: 9px 12px; border: 1.5px solid var(--ink); border-radius: 13px; color: var(--ink); background: #fff; font-size: .85rem; font-weight: 700; cursor: pointer; }
+.quizOptions .quizRight { background: var(--lime); }
+.quizOptions .quizWrong { background: #ffd3c7; }
+.quiz p { margin: 11px 0 0; font-size: .9rem; line-height: 1.55; }
+
+.log ol { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.log li { display: grid; grid-template-columns: 58px 210px minmax(0, 1fr); gap: 10px; align-items: center; padding: 7px 0; border-top: 1px solid var(--soft-line); font-size: .82rem; }
+.log code { font-size: .82rem; font-weight: 700; white-space: nowrap; }
+.logGood { color: var(--success); font-weight: 800; }
+
+.ghost { position: fixed; z-index: 60; width: 90px; pointer-events: none; transform: translate(-50%, -50%) rotate(-4deg); }
+.ghost svg { width: 100%; }
+.presentation .feedback p { font-size: 1.15rem; }
+.presentation .missions li { font-size: 1rem; }
+
+@media (max-width: 760px) {
+  .sim { padding: 13px; border-radius: 18px; }
+  .missions, .quizOptions, .bench { grid-template-columns: minmax(0, 1fr); }
+  .missions { gap: 6px; }
+  .missions li { padding: 7px 10px; }
+  .part svg { height: 58px; }
+  .slot { height: 104px; }
+  .feedback { min-height: 118px; }
+  .wire { width: 100%; gap: 4px 12px; font-size: .78rem; }
+  .force text { font-size: 36px; }
+  .coilNorth, .coilSouth { font-size: 42px; }
+  .coilCaption { font-size: 0; }
+  .station { font-size: 44px; }
+  .controls > button { flex: 1; padding-inline: 10px; }
+  .log li { grid-template-columns: 52px minmax(0, 1fr); gap: 2px 8px; }
+  .log li span { grid-column: 2; }
+}
