@@ -14,6 +14,7 @@ import {
 import PracticeIdentityFields from "./PracticeIdentityFields";
 import useDeviceDraft, { deviceDraftKey, isDraftRecord } from "./useDeviceDraft";
 import usePracticeAttempt from "./usePracticeAttempt";
+import { studentFetch } from "./student-client";
 
 const stationIcons = ["↗", "≋", "◎", "⚠", "ϟ"];
 
@@ -80,7 +81,7 @@ export default function OhmRaceGame({ round, running, startedAt, endedAt }: { ro
     const controller = new AbortController();
     const fetchReveal = () => {
       const params = new URLSearchParams({ className: attempt.className, studentNumber: attempt.studentNumber });
-      void fetch(`/api/ohm-race?${params}`, { cache: "no-store", signal: controller.signal })
+      void studentFetch(`/api/ohm-race?${params}`, { cache: "no-store", signal: controller.signal })
         .then(async (response) => { if (response.ok) setReveal(await response.json()); })
         .catch(() => undefined);
     };

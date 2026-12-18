@@ -30,7 +30,7 @@ export default async function Cn8TeacherPage({ searchParams }: { searchParams: P
         <Link href="/cong-nghe-8" className="pj-back">← Công nghệ 8</Link>
         <p className="eyebrow">GIÁO VIÊN · KIỂM TRA NHANH TRƯỚC THỰC HÀNH</p>
         <h1>Học sinh đã hiểu bài chưa?</h1>
-        <p>Kết quả học sinh làm qua Canvas, tự cập nhật mỗi 5 giây. Học sinh đúng hết một đề được đánh dấu “Điểm cộng”. Tải gói SCORM của từng module ở cuối trang.</p>
+        <p>Kết quả học sinh làm qua Canvas hoặc đăng nhập trên web, tự cập nhật mỗi 5 giây. Học sinh đúng hết một đề được đánh dấu “Điểm cộng”. Tải gói SCORM của từng module ở cuối trang.</p>
       </header>
       <CheckDashboard />
     </main>

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createSubmission, isActivityOpen, type Measurement } from "@/lib/db";
 import { isClassName, isGroupName } from "@/lib/classes";
 import { isTeamAssignments, normalizeTeamAssignments } from "@/lib/team";
+import { refuseOtherStudent } from "@/lib/student-auth";
 
 export const runtime = "nodejs";
 
@@ -33,6 +34,8 @@ export async function POST(request: Request) {
     if (!isClassName(body.className) || !isGroupName(body.groupName)) {
       return NextResponse.json({ error: "Thông tin lớp hoặc nhóm chưa hợp lệ." }, { status: 400 });
     }
+    const refusal = await refuseOtherStudent(request, { className: body.className });
+    if (refusal) return refusal;
     if (!isTeamAssignments(body.teamAssignments)) {
       return NextResponse.json({ error: "Phân công nhiệm vụ của nhóm chưa đầy đủ." }, { status: 400 });
     }

@@ -4,6 +4,7 @@ import { createRefractionQuizSubmission, DuplicateRefractionQuizSubmissionError,
 import { scorePracticeAttempt } from "@/lib/practice-attempt-score";
 import { getPracticeDefinition, isPracticeKey, type PracticeKey } from "@/lib/practice-attempt-types";
 import { isRefractionQuizAnswers, scoreRefractionQuiz } from "@/lib/refraction-quiz-score";
+import { refuseOtherStudent } from "@/lib/student-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -34,6 +35,8 @@ export async function GET(request: Request) {
     if (!isPracticeKey(practiceKey) || !isAllowedClass(practiceKey, className) || !isStudentNumber(studentNumber)) {
       return NextResponse.json({ error: "Thông tin bài làm chưa hợp lệ." }, { status: 400 });
     }
+    const refusal = await refuseOtherStudent(request, { className, studentNumber });
+    if (refusal) return refusal;
     const status = await getPracticeAttemptStatus(practiceKey, className, studentNumber);
     if (status.submitted) {
       return NextResponse.json(status, { headers: { "Cache-Control": "no-store, max-age=0" } });
@@ -58,6 +61,8 @@ export async function POST(request: Request) {
     if (!isPracticeKey(body.practiceKey) || !isAllowedClass(body.practiceKey, body.className) || !isStudentNumber(body.studentNumber)) {
       return NextResponse.json({ error: "Hãy chọn đúng lớp và STT." }, { status: 400 });
     }
+    const refusal = await refuseOtherStudent(request, { className: body.className, studentNumber: body.studentNumber });
+    if (refusal) return refusal;
     if (body.mode !== "draft" && body.mode !== "submit") {
       return NextResponse.json({ error: "Thao tác không hợp lệ." }, { status: 400 });
     }

@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import StudentGate from "@/app/StudentGate";
+import LessonActive from "@/app/LessonActive";
 import ProjectionExplorer from "../ProjectionExplorer";
 import "../projection.css";
 
@@ -11,13 +13,16 @@ export const metadata: Metadata = {
 export default function ProjectionPage() {
   return (
     <main className="page-shell pj-page">
+      <StudentGate subject="cn8">
       <header className="pj-hero">
         <Link href="/cong-nghe-8" className="pj-back">← Công nghệ 8</Link>
         <p className="eyebrow">CÔNG NGHỆ 8 · CHƯƠNG I. VẼ KĨ THUẬT · BÀI 2</p>
         <h1>Hình chiếu vuông góc 3D</h1>
         <p>Xoay vật thể, chiếu lên ba mặt phẳng hình chiếu rồi mở ra thành bản vẽ ba hình chiếu (phương pháp chiếu góc thứ nhất).</p>
       </header>
+      <LessonActive />
       <ProjectionExplorer />
+      </StudentGate>
     </main>
   );
 }

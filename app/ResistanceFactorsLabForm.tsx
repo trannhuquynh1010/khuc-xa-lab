@@ -10,6 +10,7 @@ import MaterialBarChart from "./MaterialBarChart";
 import RelationshipChart from "./RelationshipChart";
 import TeamAssignmentsFields from "./TeamAssignmentsFields";
 import useDeviceDraft, { deviceDraftKey, isDraftRecord } from "./useDeviceDraft";
+import { studentFetch, useStudent } from "./student-client";
 
 const ResistivitySimulator = dynamic(() => import("./ResistivitySimulator"));
 const ResistanceFactorsPractice = dynamic(() => import("./ResistanceFactorsPractice"));
@@ -102,7 +103,9 @@ function controlStatus(factor: ResistanceFactor, points: ResistanceFactorMeasure
 }
 
 export default function ResistanceFactorsLabForm({ showResistivity, showPractice }: { showResistivity: boolean; showPractice: boolean }) {
-  const [className, setClassName] = useState("");
+  const student = useStudent();
+  const [chosenClass, setClassName] = useState("");
+  const className = student?.className ?? chosenClass;
   const [groupName, setGroupName] = useState("");
   const [teamAssignments, setTeamAssignments] = useState(createEmptyTeamAssignments);
   const [rows, setRows] = useState<FactorRowInput[]>(initialRows);
@@ -201,7 +204,7 @@ export default function ResistanceFactorsLabForm({ showResistivity, showPractice
 
     setState({ type: "sending", message: "Đang gửi số liệu…" });
     try {
-      const response = await fetch("/api/experiment-submissions", {
+      const response = await studentFetch("/api/experiment-submissions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -224,7 +227,7 @@ export default function ResistanceFactorsLabForm({ showResistivity, showPractice
     <form className="lab-card" onSubmit={handleSubmit}>
       <section className="identity-grid" aria-labelledby="factors-group-heading">
         <div className="section-heading"><span>1</span><div><h2 id="factors-group-heading">Nhóm</h2></div></div>
-        <label className="field-span-2">Lớp<select required value={className} onChange={(event) => setClassName(event.target.value)}><option value="">Chọn lớp</option>{classNames.map((name) => <option key={name}>{name}</option>)}</select></label>
+        <label className="field-span-2">Lớp<select required disabled={Boolean(student)} value={className} onChange={(event) => setClassName(event.target.value)}><option value="">Chọn lớp</option>{classNames.map((name) => <option key={name}>{name}</option>)}</select></label>
         <label className="field-span-2">Tên nhóm<select required value={groupName} onChange={(event) => setGroupName(event.target.value)}><option value="">Chọn nhóm</option>{groupNames.map((name) => <option key={name}>{name}</option>)}</select></label>
         <TeamAssignmentsFields value={teamAssignments} onChange={updateTeamAssignment} />
       </section>

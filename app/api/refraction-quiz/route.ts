@@ -7,6 +7,7 @@ import {
   listActivitySettings,
 } from "@/lib/db";
 import { isRefractionQuizAnswers, scoreRefractionQuiz } from "@/lib/refraction-quiz-score";
+import { refuseOtherStudent } from "@/lib/student-auth";
 
 export const runtime = "nodejs";
 
@@ -21,6 +22,8 @@ export async function GET(request: Request) {
     if (!isStudentNumber(studentNumber)) {
       return NextResponse.json({ error: "STT không hợp lệ." }, { status: 400 });
     }
+    const refusal = await refuseOtherStudent(request, { className, studentNumber });
+    if (refusal) return refusal;
     const status = await getRefractionQuizSubmissionStatus(className, studentNumber);
     return NextResponse.json(status, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
@@ -50,6 +53,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Hãy hoàn thành tất cả câu hỏi trước khi nộp bài." }, { status: 400 });
     }
 
+    const refusal = await refuseOtherStudent(request, { className: body.className, studentNumber: body.studentNumber });
+    if (refusal) return refusal;
     const evaluation = scoreRefractionQuiz(body.answers);
     const result = await createRefractionQuizSubmission({
       className: body.className,

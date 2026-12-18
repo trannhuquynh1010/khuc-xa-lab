@@ -9,6 +9,7 @@ import RefractionApplicationQuiz from "./RefractionApplicationQuiz";
 import RefractionConstructionGuide from "./RefractionConstructionGuide";
 import TeamAssignmentsFields from "./TeamAssignmentsFields";
 import useDeviceDraft, { deviceDraftKey, isDraftRecord } from "./useDeviceDraft";
+import { studentFetch, useStudent } from "./student-client";
 
 type InputRow = {
   id: number;
@@ -52,7 +53,9 @@ function rowsToPoints(rows: InputRow[]) {
 }
 
 export default function LabForm({ showApplication, showConstruction }: { showApplication: boolean; showConstruction: boolean }) {
-  const [className, setClassName] = useState("");
+  const student = useStudent();
+  const [chosenClass, setClassName] = useState("");
+  const className = student?.className ?? chosenClass;
   const [groupName, setGroupName] = useState("");
   const [teamAssignments, setTeamAssignments] = useState(createEmptyTeamAssignments);
   const [incidenceMedium, setIncidenceMedium] = useState("");
@@ -136,7 +139,7 @@ export default function LabForm({ showApplication, showConstruction }: { showApp
 
     setState({ type: "sending", message: "Đang gửi số liệu…" });
     try {
-      const response = await fetch("/api/submissions", {
+      const response = await studentFetch("/api/submissions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ className, groupName, teamAssignments, incidenceMedium, refractionMedium, conclusionAngles, conclusionSines, measurements: points, website: "" }),
@@ -156,7 +159,7 @@ export default function LabForm({ showApplication, showConstruction }: { showApp
           <span>1</span>
           <div><h2 id="group-heading">Nhóm</h2></div>
         </div>
-        <label className="field-span-2">Lớp<select required value={className} onChange={(event) => setClassName(event.target.value)}><option value="">Chọn lớp</option>{classNames.map((name) => <option key={name}>{name}</option>)}</select></label>
+        <label className="field-span-2">Lớp<select required disabled={Boolean(student)} value={className} onChange={(event) => setClassName(event.target.value)}><option value="">Chọn lớp</option>{classNames.map((name) => <option key={name}>{name}</option>)}</select></label>
         <label className="field-span-2">Tên nhóm<select required value={groupName} onChange={(event) => setGroupName(event.target.value)}><option value="">Chọn nhóm</option>{groupNames.map((name) => <option key={name}>{name}</option>)}</select></label>
         <TeamAssignmentsFields value={teamAssignments} onChange={updateTeamAssignment} />
       </section>

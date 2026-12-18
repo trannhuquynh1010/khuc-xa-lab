@@ -14,6 +14,7 @@ import {
 import useDeviceDraft, { deviceDraftKey, isDraftRecord } from "./useDeviceDraft";
 import PracticeIdentityFields from "./PracticeIdentityFields";
 import usePracticeAttempt from "./usePracticeAttempt";
+import { studentFetch } from "./student-client";
 
 type MissingValueKey = "currentAt15" | "voltageAt012" | "currentAt45";
 type MissingValues = Record<MissingValueKey, string>;
@@ -119,7 +120,7 @@ export default function CurrentVoltagePractice() {
     const identity = `${attempt.className}:${attempt.studentNumber}`;
     const params = new URLSearchParams({ className: attempt.className, studentNumber: attempt.studentNumber });
     try {
-      const response = await fetch(`/api/current-voltage-practice?${params}`, { cache: "no-store" });
+      const response = await studentFetch(`/api/current-voltage-practice?${params}`, { cache: "no-store" });
       if (!response.ok) return;
       const data = await response.json() as CurrentVoltageResult;
       if (data.submitted) setResult({ identity, data });

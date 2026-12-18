@@ -6,6 +6,8 @@ import { aiView, answerAiState, createLessonState, flagAiState, reviseAiState, t
 import { claimAiSession, commitAiSession, isAiLessonOpen, readAiSession, releaseAiSession, startAiSession } from "@/lib/optics-ai-db";
 import { generateOpticsFeedback, opticsAiConfigured } from "@/lib/optics-ai-provider";
 import { aiLessons, isAiLessonKey } from "@/lib/ai-lessons";
+import { isStudentLoginRequired } from "@/lib/student-db";
+import { getSignedInStudent, refuseOtherStudent } from "@/lib/student-auth";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -55,12 +57,16 @@ export async function POST(request: Request) {
     if (body.action === "start") {
       if (!preview && !opticsAiConfigured()) return reply({ error: "Chưa chọn nguồn gợi ý. Giáo viên đặt GEMINI_API_KEY, hoặc OPTICS_AI_PROVIDER=rules để chạy bằng quy tắc." }, 503);
       if (!isClassName(body.className) || !isStudentNumber(body.studentNumber)) return reply({ error: "Hãy chọn lớp và số thứ tự." }, 400);
+      const refusal = preview ? null : await refuseOtherStudent(request, { className: body.className, studentNumber: body.studentNumber });
+      if (refusal) return refusal;
+      // A signed-in student has proved who they are, so they may continue on another device.
+      const takeOver = !preview && await isStudentLoginRequired() && Boolean(await getSignedInStudent(request));
       let state: AiState;
       if (preview) {
         for (const [key, row] of previews) if (row.expires < Date.now()) previews.delete(key);
         if (previews.size >= 100) return reply({ error: "Đã đủ lượt xem thử. Thử lại sau." }, 429);
         state = createLessonState(lesson, randomUUID(), true); previews.set(state.id, { state, token: tokenFrom(request), expires: Date.now() + 3600000, busy: false });
-      } else state = await startAiSession(lesson, getCurrentSchoolYear(), body.className, body.studentNumber, tokenFrom(request));
+      } else state = await startAiSession(lesson, getCurrentSchoolYear(), body.className, body.studentNumber, tokenFrom(request), takeOver);
       return reply({ view: aiView(state) });
     }
     if (typeof body.id !== "string" || !uuid.test(body.id) || !Number.isInteger(body.version) || Number(body.version) < 0 || !["answer", "revise", "flag"].includes(String(body.action))) return reply({ error: "Thao tác không hợp lệ." }, 400);

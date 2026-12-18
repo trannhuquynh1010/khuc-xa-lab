@@ -14,6 +14,7 @@ import {
   type PrismLiveResponse,
 } from "@/lib/prism-live";
 import useDeviceDraft, { deviceDraftKey, isDraftRecord } from "./useDeviceDraft";
+import { studentFetch, useStudent } from "./student-client";
 
 type StudentSnapshot = {
   question: PrismLiveQuestion | null;
@@ -148,8 +149,11 @@ function PrismOptionVisual({ kind, index }: { kind: "prism-path" | "prism-disper
 }
 
 export default function PrismLiveStudent({ activityKey, title }: { activityKey: ActivityKey; title: string }) {
-  const [className, setClassName] = useState("");
-  const [studentNumber, setStudentNumber] = useState("");
+  const student = useStudent();
+  const [chosenClass, setClassName] = useState("");
+  const [chosenNumber, setStudentNumber] = useState("");
+  const className = student?.className ?? chosenClass;
+  const studentNumber = student ? String(student.studentNumber) : chosenNumber;
   const [snapshot, setSnapshot] = useState<StudentSnapshot | null>(null);
   const [answer, setAnswer] = useState<PrismLiveAnswer | null>(null);
   const [hasEdited, setHasEdited] = useState(false);
@@ -175,7 +179,7 @@ export default function PrismLiveStudent({ activityKey, title }: { activityKey: 
     }
     try {
       const params = new URLSearchParams({ className, studentNumber, activityKey });
-      const response = await fetch(`/api/prism-live?${params}`, { cache: "no-store" });
+      const response = await studentFetch(`/api/prism-live?${params}`, { cache: "no-store" });
       if (!response.ok) throw new Error("Không thể tải câu hỏi.");
       const result = await response.json() as StudentSnapshot;
       setClockOffset(new Date(result.serverNow).getTime() - Date.now());
@@ -228,7 +232,7 @@ export default function PrismLiveStudent({ activityKey, title }: { activityKey: 
     const timer = window.setTimeout(async () => {
       setSaveState("saving");
       try {
-        const response = await fetch("/api/prism-live", {
+        const response = await studentFetch("/api/prism-live", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -271,7 +275,7 @@ export default function PrismLiveStudent({ activityKey, title }: { activityKey: 
     setSubmitting(true);
     setSaveState("saving");
     try {
-      const response = await fetch("/api/prism-live", {
+      const response = await studentFetch("/api/prism-live", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -305,8 +309,8 @@ export default function PrismLiveStudent({ activityKey, title }: { activityKey: 
       </div>
 
       <div className="prism-live-identity">
-        <label>Lớp<select value={className} onChange={(event) => setClassName(event.target.value)}><option value="">Chọn lớp</option>{classNames.map((name) => <option key={name}>{name}</option>)}</select></label>
-        <label>STT<select value={studentNumber} onChange={(event) => setStudentNumber(event.target.value)}><option value="">Chọn STT</option>{studentNumbers.map((number) => <option key={number} value={number}>{formatStudentNumber(number)}</option>)}</select></label>
+        {student ? null : <><label>Lớp<select value={className} onChange={(event) => setClassName(event.target.value)}><option value="">Chọn lớp</option>{classNames.map((name) => <option key={name}>{name}</option>)}</select></label>
+        <label>STT<select value={studentNumber} onChange={(event) => setStudentNumber(event.target.value)}><option value="">Chọn STT</option>{studentNumbers.map((number) => <option key={number} value={number}>{formatStudentNumber(number)}</option>)}</select></label></>}
         {validIdentity ? <span className="prism-live-student-chip">{className} · STT {formatStudentNumber(Number(studentNumber))}</span> : null}
       </div>
 

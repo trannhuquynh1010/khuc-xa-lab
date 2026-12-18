@@ -1,0 +1,6 @@
+.cn6-hero { background: #bfe6ff; }
+.cn6-topic { margin-top: 20px; }
+.cn6-topic h2 { margin: 0 0 10px; font-size: 1.25rem; letter-spacing: -.02em; }
+.cn6-frame { display: block; width: 100%; height: calc(100dvh - 130px); min-height: 520px; border: 1.5px solid var(--ink); border-radius: 18px; background: #dff3ff; }
+.ck-embed .cn6-frame { height: calc(100dvh - 80px); }
+@media (max-width: 700px) { .cn6-frame { border-radius: 10px; } }

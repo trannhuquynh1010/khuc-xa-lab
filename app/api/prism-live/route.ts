@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { isActivityKey } from "@/lib/activities";
 import { isClassName } from "@/lib/classes";
 import { getPrismLiveStudentQuestion, isActivityOpen, savePrismLiveResponse } from "@/lib/db";
+import { refuseOtherStudent } from "@/lib/student-auth";
 
 export const runtime = "nodejs";
 
@@ -23,6 +24,8 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Hãy chọn đúng lớp và STT." }, { status: 400 });
   }
 
+  const refusal = await refuseOtherStudent(request, { className, studentNumber });
+  if (refusal) return refusal;
   const snapshot = await getPrismLiveStudentQuestion(className, studentNumber, activityKey);
   return NextResponse.json({ ...snapshot, serverNow: new Date().toISOString() }, {
     headers: { "Cache-Control": "private, no-store" },
@@ -38,6 +41,8 @@ export async function POST(request: Request) {
   if (!isClassName(className) || !isStudentNumber(studentNumber) || !isActivityKey(activityKey) || !isUuid(body.questionId) || !isUuid(body.runId)) {
     return NextResponse.json({ error: "Thông tin học sinh hoặc câu hỏi chưa hợp lệ." }, { status: 400 });
   }
+  const refusal = await refuseOtherStudent(request, { className, studentNumber });
+  if (refusal) return refusal;
   if (!(await isActivityOpen(activityKey))) {
     return NextResponse.json({ error: "Giáo viên đã đóng bài học này." }, { status: 409 });
   }

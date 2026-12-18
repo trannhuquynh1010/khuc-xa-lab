@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import StudentGate from "@/app/StudentGate";
 import { notFound } from "next/navigation";
 import { checkModules, getCheckModule } from "@/lib/cn8-modules";
 import CheckRunner from "../CheckRunner";
@@ -20,6 +21,7 @@ export default async function CheckPage({ params }: { params: Promise<{ module: 
   if (!mod) notFound();
   return (
     <main className="page-shell pj-page">
+      <StudentGate subject="cn8">
       <header className="pj-hero ck-hero">
         <Link href="/cong-nghe-8/kiem-tra-nhanh" className="pj-back">← Các module kiểm tra nhanh</Link>
         <p className="eyebrow">MODULE {mod.order} · {mod.practice.toUpperCase()}</p>
@@ -27,6 +29,7 @@ export default async function CheckPage({ params }: { params: Promise<{ module: 
         <p>{mod.intro}</p>
       </header>
       <CheckRunner moduleKey={mod.key} />
+      </StudentGate>
     </main>
   );
 }

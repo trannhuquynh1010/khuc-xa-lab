@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { getCurrentSchoolYear } from "@/lib/school-years";
+import { useStudent } from "./student-client";
 
 type StoredDraft = {
   version: 1;
@@ -17,7 +18,10 @@ export function deviceDraftKey(activity: string) {
   return `physics-lab-draft:${getCurrentSchoolYear()}:${activity}:v1`;
 }
 
-export default function useDeviceDraft<T>(storageKey: string, data: T, restore: (value: unknown) => void) {
+export default function useDeviceDraft<T>(baseKey: string, data: T, restore: (value: unknown) => void) {
+  // Signed-in students share classroom computers: each keeps a separate draft.
+  const student = useStudent();
+  const storageKey = student ? `${baseKey}:hs-${student.code}` : baseKey;
   const restoreRef = useRef(restore);
   const serializedData = JSON.stringify(data);
   const [ready, setReady] = useState(false);

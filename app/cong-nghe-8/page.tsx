@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import StudentGate from "@/app/StudentGate";
 import "./projection.css";
 
 export const metadata: Metadata = {
@@ -9,12 +10,13 @@ export const metadata: Metadata = {
 
 const lessons = [
   { href: "/cong-nghe-8/hinh-chieu", symbol: "◳", title: "Hình chiếu vuông góc 3D", text: "Xoay vật thể, chiếu lên 3 mặt phẳng, mở ra thành bản vẽ. Có chế độ nhìn xuyên để thấy cạnh khuất." },
-  { href: "/cong-nghe-8/kiem-tra-nhanh", symbol: "✓", title: "Kiểm tra nhanh trước thực hành", text: "5 module tương tác, mỗi lần làm một đề khác: bấm vào hình, kéo thước, xếp thẻ, vẽ trên lưới. Làm qua Canvas, đúng hết được điểm cộng." },
+  { href: "/cong-nghe-8/kiem-tra-nhanh", symbol: "✓", title: "Kiểm tra nhanh trước thực hành", text: "5 module tương tác, mỗi lần làm một đề khác: bấm vào hình, kéo thước, xếp thẻ, vẽ trên lưới. Đúng hết được điểm cộng." },
 ];
 
 export default function TechnologyHome() {
   return (
     <main className="page-shell pj-page">
+      <StudentGate subject="cn8">
       <header className="pj-hero">
         <p className="eyebrow">CÔNG NGHỆ 8</p>
         <h1>Chương I. Vẽ kĩ thuật</h1>
@@ -29,6 +31,7 @@ export default function TechnologyHome() {
           </Link>
         ))}
       </div>
+      </StudentGate>
     </main>
   );
 }

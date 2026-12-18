@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { isClassName, isStudentNumber } from "@/lib/classes";
 import { getOhmLawPracticeResult } from "@/lib/db";
 import { getCurrentSchoolYear, isSchoolYear } from "@/lib/school-years";
+import { refuseOtherStudent } from "@/lib/student-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,6 +17,8 @@ export async function GET(request: Request) {
     if (!isClassName(className) || !isStudentNumber(studentNumber)) {
       return NextResponse.json({ error: "Lớp hoặc STT chưa hợp lệ." }, { status: 400 });
     }
+    const refusal = await refuseOtherStudent(request, { className, studentNumber });
+    if (refusal) return refusal;
     // Hàm bên dưới chỉ kèm đáp án và giải thích khi học sinh đã nộp bài.
     const result = await getOhmLawPracticeResult(schoolYear, className, studentNumber);
     return NextResponse.json(result, { headers: { "Cache-Control": "no-store, max-age=0" } });

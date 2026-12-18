@@ -14,6 +14,7 @@ import {
 import useDeviceDraft, { deviceDraftKey, isDraftRecord } from "./useDeviceDraft";
 import PracticeIdentityFields from "./PracticeIdentityFields";
 import usePracticeAttempt from "./usePracticeAttempt";
+import { studentFetch } from "./student-client";
 
 type BoxConclusion = "consistent" | "resistance-doubles" | "current-constant" | "";
 
@@ -74,7 +75,7 @@ export default function OhmsLawPractice() {
     const identity = `${attempt.className}:${attempt.studentNumber}`;
     const params = new URLSearchParams({ className: attempt.className, studentNumber: attempt.studentNumber });
     try {
-      const response = await fetch(`/api/ohm-law-practice?${params}`, { cache: "no-store" });
+      const response = await studentFetch(`/api/ohm-law-practice?${params}`, { cache: "no-store" });
       if (!response.ok) return;
       const data = await response.json() as OhmLawResult;
       if (data.submitted) setResult({ identity, data });

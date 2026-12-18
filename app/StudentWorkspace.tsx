@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { activityDefinitions, isActivityKey, type ActivityKey } from "@/lib/activities";
 import PhysicsBrand from "./PhysicsBrand";
+import { isEmbedded, useLessonActive } from "./student-client";
 
 function ActivityToolLoading() {
   return <div className="waiting-card tool-loading-card"><span className="loading-dot" /><div><h2>Đang mở hoạt động</h2><p>Chỉ mất một chút thời gian.</p></div></div>;
@@ -29,6 +30,7 @@ export default function StudentWorkspace() {
   const [activities, setActivities] = useState<ActivityStatus[] | null>(null);
   const [activeKey, setActiveKey] = useState<ActivityKey | null>(null);
   const [loadError, setLoadError] = useState(false);
+  const [embedded, setEmbedded] = useState(false);
   const activityMenuRef = useRef<HTMLDetailsElement | null>(null);
 
   const loadActivities = useCallback(async () => {
@@ -56,6 +58,7 @@ export default function StudentWorkspace() {
     const requestedActivity = new URLSearchParams(window.location.search).get("activity");
     const timer = window.setTimeout(() => {
       if (isActivityKey(requestedActivity)) setActiveKey(requestedActivity);
+      setEmbedded(isEmbedded());
     }, 0);
     return () => window.clearTimeout(timer);
   }, []);
@@ -68,6 +71,7 @@ export default function StudentWorkspace() {
   // No lesson opens by itself: the student must pick the one the teacher asked
   // for, so landing on the site never drops them into the wrong activity.
   const visibleActiveKey = activeKey && openKeys.includes(activeKey) ? activeKey : null;
+  useLessonActive(visibleActiveKey !== null);
   const showPicker = Boolean(openKeys.length) && visibleActiveKey === null;
   // Keeps the address bar in step, so a refresh or the back button behaves.
   const pickActivity = useCallback((key: ActivityKey | null) => {
@@ -143,6 +147,8 @@ export default function StudentWorkspace() {
         <div className="waiting-card workspace-loading-card"><span className="loading-dot" /><div><h2>Đang chuẩn bị lớp học</h2><p>Hệ thống đang kiểm tra hoạt động giáo viên đã mở.</p></div></div>
       ) : loadError && activities === null ? (
         <div className="waiting-card"><h2>Mất kết nối</h2><button type="button" className="secondary-button" onClick={loadActivities}>Thử lại</button></div>
+      ) : embedded && !visibleActiveKey ? (
+        <div className="waiting-card"><span className="lock-symbol">⌁</span><div><h2>Cô chưa mở bài này</h2><p>Em giữ nguyên trang, bài sẽ tự hiện khi cô mở.</p></div></div>
       ) : !openKeys.length ? (
         <div className="waiting-card"><span className="lock-symbol">⌁</span><h2>Đang chờ giáo viên</h2></div>
       ) : showPicker ? (

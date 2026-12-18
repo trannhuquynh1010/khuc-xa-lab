@@ -1,0 +1,21 @@
+.sg-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 14px; }
+.sg-bar nav { display: flex; flex-wrap: wrap; gap: 6px; }
+.sg-bar nav a { padding: 8px 14px; border: 1.5px solid var(--ink); border-radius: 999px; background: var(--paper); font-size: .78rem; font-weight: 900; text-decoration: none; }
+.sg-bar nav a:hover { background: var(--lime); }
+.sg-bar nav a[aria-current="page"] { color: #fff; background: var(--ink); }
+.sg-bar p { display: flex; align-items: center; gap: 12px; margin: 0; font-size: .8rem; }
+.sg-bar button, .sg-who button { min-height: 36px; border: 0; padding: 4px; background: none; font-size: .78rem; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.sg-wait { margin-top: 24px; }
+.sg-card { display: grid; gap: 16px; width: min(430px, 100%); margin: clamp(16px, 8vh, 80px) auto; padding: 28px; border: 1.5px solid var(--ink); border-radius: 26px; background: var(--paper); box-shadow: 6px 6px 0 var(--ink); }
+.sg-card h1 { margin: -8px 0 0; font-size: 1.9rem; line-height: 1.15; letter-spacing: -.03em; }
+.sg-card label { display: grid; gap: 6px; font-size: .82rem; font-weight: 700; }
+.sg-card input { width: 100%; min-height: 50px; border: 1.5px solid var(--ink); border-radius: 14px; padding: 10px 14px; background: #fff; font-size: 1.1rem; }
+.sg-card .sg-pin { letter-spacing: .5em; font-size: 1.4rem; }
+.sg-card .eyebrow, .sg-card p { margin: 0; }
+.sg-who { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 14px; border-radius: 14px; background: var(--cream); font-size: .85rem; }
+.sg-note { color: var(--muted); font-size: .8rem; line-height: 1.5; }
+.sg-identity { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0; padding: 12px 16px; border: 1.5px solid var(--ink); border-radius: 14px; background: var(--cream); font-size: .9rem; }
+/* Opened from one Canvas item: hide the ways into other lessons. */
+.ck-embed .sg-bar nav, .ck-embed .workspace-hero, .ck-embed .lesson-back, .ck-embed .student-activity-menu, .ck-embed .page-shell > footer, .ck-embed .pj-back { display: none; }
+.ck-embed .sg-bar { justify-content: flex-end; margin-bottom: 8px; }
+.sg-who button, .sg-bar button { flex: none; white-space: nowrap; }

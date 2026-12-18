@@ -14,6 +14,7 @@ import {
 import PracticeIdentityFields from "./PracticeIdentityFields";
 import useDeviceDraft, { deviceDraftKey, isDraftRecord } from "./useDeviceDraft";
 import usePracticeAttempt from "./usePracticeAttempt";
+import { studentFetch } from "./student-client";
 
 const stationIcons = ["↘", "◉", "◇", "△", "●", "✦"];
 
@@ -96,7 +97,7 @@ export default function OpticsQuestGame({ round, running, startedAt, endedAt }: 
     const controller = new AbortController();
     const fetchReveal = () => {
       const params = new URLSearchParams({ className: attempt.className, studentNumber: attempt.studentNumber });
-      void fetch(`/api/optics-quest?${params}`, { cache: "no-store", signal: controller.signal })
+      void studentFetch(`/api/optics-quest?${params}`, { cache: "no-store", signal: controller.signal })
         .then(async (response) => { if (response.ok) setReveal(await response.json()); })
         .catch(() => undefined);
     };

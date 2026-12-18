@@ -5,11 +5,14 @@ import { classNames, groupNames } from "@/lib/classes";
 import ColorVisionChallenge, { colorChallengeTaskCount, emptyColorChallengeProgress, isColorChallengeComplete, isColorChallengeProgress, type ColorChallengeProgress } from "./ColorVisionChallenge";
 import PrismConstructionGuide, { emptyPrismConstructionProgress, isPrismConstructionComplete, isPrismConstructionProgress, type PrismConstructionProgress } from "./PrismConstructionGuide";
 import useDeviceDraft, { deviceDraftKey, isDraftRecord } from "./useDeviceDraft";
+import { studentFetch, useStudent } from "./student-client";
 
 const draftKey = deviceDraftKey("prism-colors");
 
 export default function PrismColorLabForm({ showColorActivity }: { showColorActivity: boolean }) {
-  const [className, setClassName] = useState("");
+  const student = useStudent();
+  const [chosenClass, setClassName] = useState("");
+  const className = student?.className ?? chosenClass;
   const [groupName, setGroupName] = useState("");
   const [constructionProgress, setConstructionProgress] = useState<PrismConstructionProgress>(emptyPrismConstructionProgress);
   const [colorProgress, setColorProgress] = useState<ColorChallengeProgress>(emptyColorChallengeProgress);
@@ -61,7 +64,7 @@ export default function PrismColorLabForm({ showColorActivity }: { showColorActi
 
     setState({ type: "sending", message: "Đang gửi kết quả…" });
     try {
-      const response = await fetch("/api/experiment-submissions", {
+      const response = await studentFetch("/api/experiment-submissions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -88,7 +91,7 @@ export default function PrismColorLabForm({ showColorActivity }: { showColorActi
     <form className="lab-card prism-color-lab" onSubmit={handleSubmit}>
       <section className="identity-grid" aria-labelledby="prism-group-heading">
         <div className="section-heading"><span>1</span><div><h2 id="prism-group-heading">Nhóm</h2></div></div>
-        <label className="field-span-2">Lớp<select required value={className} onChange={(event) => setClassName(event.target.value)}><option value="">Chọn lớp</option>{classNames.map((name) => <option key={name}>{name}</option>)}</select></label>
+        <label className="field-span-2">Lớp<select required disabled={Boolean(student)} value={className} onChange={(event) => setClassName(event.target.value)}><option value="">Chọn lớp</option>{classNames.map((name) => <option key={name}>{name}</option>)}</select></label>
         <label className="field-span-2">Tên nhóm<select required value={groupName} onChange={(event) => setGroupName(event.target.value)}><option value="">Chọn nhóm</option>{groupNames.map((name) => <option key={name}>{name}</option>)}</select></label>
       </section>
 

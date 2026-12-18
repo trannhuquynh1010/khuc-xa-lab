@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { isClassName, isStudentNumber } from "@/lib/classes";
 import { getOhmRaceReveal, getOhmRaceSnapshot } from "@/lib/db";
 import { getCurrentSchoolYear, isSchoolYear } from "@/lib/school-years";
+import { refuseOtherStudent } from "@/lib/student-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,6 +21,8 @@ export async function GET(request: Request) {
     if (rawStudentNumber !== null) {
       const studentNumber = Number(rawStudentNumber);
       if (!isStudentNumber(studentNumber)) return NextResponse.json({ error: "STT chưa hợp lệ." }, { status: 400 });
+      const refusal = await refuseOtherStudent(request, { className, studentNumber });
+      if (refusal) return refusal;
       return NextResponse.json(await getOhmRaceReveal(schoolYear, className, studentNumber), { headers: { "Cache-Control": "no-store, max-age=0" } });
     }
     const snapshot = await getOhmRaceSnapshot(schoolYear, className);

@@ -29,7 +29,7 @@ export async function isAiLessonOpen(lesson: AiLessonConfig) {
   return Boolean(rows[0]?.is_open);
 }
 export async function isOpticsAiOpen() { return isAiLessonOpen(aiLessons.optics); }
-export async function startAiSession(lesson: AiLessonConfig, schoolYear: string, className: string, studentNumber: number, token: string): Promise<AiState> {
+export async function startAiSession(lesson: AiLessonConfig, schoolYear: string, className: string, studentNumber: number, token: string, takeOver = false): Promise<AiState> {
   await ensureAiSchema(); const sql = sqlClient(); const id = randomUUID(); const state = createLessonState(lesson, id); const hash = aiTokenHash(token);
   const rows = await sql`INSERT INTO optics_ai_sessions (id, school_year, class_name, student_number, lesson_version, token_hash, state)
     VALUES (${id}, ${schoolYear}, ${className}, ${studentNumber}, ${lesson.version}, ${hash}, ${JSON.stringify(state)}::jsonb)
@@ -37,6 +37,10 @@ export async function startAiSession(lesson: AiLessonConfig, schoolYear: string,
   if (rows.length) return rows[0].state as AiState;
   const existing = await sql`SELECT state FROM optics_ai_sessions WHERE school_year=${schoolYear} AND class_name=${className} AND student_number=${studentNumber} AND lesson_version=${lesson.version} AND token_hash=${hash}`;
   if (existing.length) return existing[0].state as AiState;
+  if (takeOver) {
+    const moved = await sql`UPDATE optics_ai_sessions SET token_hash=${hash} WHERE school_year=${schoolYear} AND class_name=${className} AND student_number=${studentNumber} AND lesson_version=${lesson.version} RETURNING state`;
+    if (moved.length) return moved[0].state as AiState;
+  }
   throw new Error("identity_in_use");
 }
 export async function readAiSession(id: string, token: string): Promise<AiState | null> {

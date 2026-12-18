@@ -3,6 +3,7 @@ import { sanitizeItems, summarizeItems } from "@/lib/cn8-checks";
 import { getCheckModule } from "@/lib/cn8-modules";
 import { getCn8Result, saveCn8Result } from "@/lib/cn8-db";
 import { getCurrentSchoolYear } from "@/lib/school-years";
+import { refuseOtherStudent } from "@/lib/student-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,6 +17,8 @@ export async function GET(request: Request) {
   const learnerId = searchParams.get("learnerId");
   if (!mod || !learnerOk(learnerId)) return NextResponse.json({ error: "Thông tin chưa hợp lệ." }, { status: 400 });
   try {
+    const refusal = await refuseOtherStudent(request, { code: learnerId });
+    if (refusal) return refusal;
     const row = await getCn8Result(getCurrentSchoolYear(), mod.key, learnerId);
     if (!row) return NextResponse.json({ seed: 0 }, { headers: noStore });
     return NextResponse.json({ seed: row.seed, attempt: row.attempt, items: row.items, best: row.best, passed: Boolean(row.passedAt) }, { headers: noStore });
@@ -33,6 +36,8 @@ export async function POST(request: Request) {
     if (!mod || !learnerOk(body?.learnerId) || !Number.isInteger(seed) || seed <= 0 || !Number.isInteger(attempt) || attempt < 1 || attempt > 10000) {
       return NextResponse.json({ error: "Dữ liệu chưa hợp lệ." }, { status: 400 });
     }
+    const refusal = await refuseOtherStudent(request, { code: body.learnerId });
+    if (refusal) return refusal;
     if (JSON.stringify(body.items ?? {}).length > 40_000) return NextResponse.json({ error: "Dữ liệu quá lớn." }, { status: 400 });
     const items = sanitizeItems(mod, body.items);
     if (!items) return NextResponse.json({ error: "Dữ liệu bài làm không hợp lệ." }, { status: 400 });

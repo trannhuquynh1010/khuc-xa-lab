@@ -70,7 +70,7 @@ export default async function TeacherPage({ searchParams }: { searchParams: Prom
     <main className="teacher-shell">
       <header className="teacher-header">
         <div className="teacher-header-copy"><PhysicsBrand /><p className="eyebrow">GIÁO VIÊN</p><h1>Bảng điều khiển</h1><p className="teacher-context"><strong>{selectedYear}</strong><span>{selectedClass}</span><span>{definition.shortLabel}</span></p></div>
-        <div className="teacher-actions"><Link className="secondary-button" href={`/giao-vien/phan-tich?year=${selectedYear}`}>▤ Phân tích</Link><Link className="secondary-button" href={`/giao-vien?tab=${selectedKey}&class=${selectedClass}&year=${selectedYear}`}>↻ Làm mới</Link><form action={logout}><button className="secondary-button" type="submit">Thoát</button></form></div>
+        <div className="teacher-actions"><Link className="secondary-button" href="/giao-vien/hoc-sinh">Học sinh</Link><Link className="secondary-button" href="/giao-vien/bai-hoc">Bài học &amp; SCORM</Link><Link className="secondary-button" href={`/giao-vien/phan-tich?year=${selectedYear}`}>▤ Phân tích</Link><Link className="secondary-button" href={`/giao-vien?tab=${selectedKey}&class=${selectedClass}&year=${selectedYear}`}>↻ Làm mới</Link><form action={logout}><button className="secondary-button" type="submit">Thoát</button></form></div>
       </header>
 
       <TeacherActivityTabs

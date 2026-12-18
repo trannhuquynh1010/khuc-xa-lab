@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { classNames, studentNumbers } from "@/lib/classes";
 import { aiMasteryLabels, aiTopicLabels, OPTICS_AI_TOTAL, type AiTopic, type AiView } from "@/lib/optics-ai-types";
+import { studentFetch, useStudent } from "./student-client";
 
 type SavedSession = { id?: string; token: string; className: string; studentNumber: number; preview: boolean };
 type Draft = { response: string[]; explanation: string; confidence: number };
@@ -16,9 +17,12 @@ const lessonCopy = {
 
 export default function OpticsAiReview({ preview = false, lesson = "optics" }: { preview?: boolean; lesson?: keyof typeof lessonCopy }) {
   const copy = lessonCopy[lesson];
-  const storageKey = `physics-${lesson}-ai-session-v1`;
-  const [className, setClassName] = useState("9H04");
-  const [studentNumber, setStudentNumber] = useState(1);
+  const student = useStudent();
+  const storageKey = `physics-${lesson}-ai-session-v1${student ? `-hs-${student.code}` : ""}`;
+  const [chosenClass, setClassName] = useState("9H04");
+  const [chosenNumber, setStudentNumber] = useState(1);
+  const className = student?.className ?? chosenClass;
+  const studentNumber = student?.studentNumber ?? chosenNumber;
   const [view, setView] = useState<AiView | null>(null);
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [status, setStatus] = useState<{ configured: boolean; open: boolean } | null>(null);
@@ -45,7 +49,7 @@ export default function OpticsAiReview({ preview = false, lesson = "optics" }: {
     if (!credentials.current?.id) return;
     setBusy(true); setError("");
     try {
-      const response = await fetch(`/api/optics-ai?id=${credentials.current.id}&lesson=${lesson}${preview ? "&preview=1" : ""}`, { headers: { "X-Optics-Session": credentials.current.token }, cache: "no-store" });
+      const response = await studentFetch(`/api/optics-ai?id=${credentials.current.id}&lesson=${lesson}${preview ? "&preview=1" : ""}`, { headers: { "X-Optics-Session": credentials.current.token }, cache: "no-store" });
       const data = await response.json(); if (!response.ok) throw new Error(data.error);
       applyView(data.view);
     } catch (e) { setError(e instanceof Error ? e.message : "Không tải được phiên học."); }
@@ -64,7 +68,7 @@ export default function OpticsAiReview({ preview = false, lesson = "optics" }: {
             if (parsed.id) await reload();
           }
         }
-        const response = await fetch(`/api/optics-ai?lesson=${lesson}${preview ? "&preview=1" : ""}`, { cache: "no-store" });
+        const response = await studentFetch(`/api/optics-ai?lesson=${lesson}${preview ? "&preview=1" : ""}`, { cache: "no-store" });
         const data = await response.json(); if (!response.ok) throw new Error(data.error);
         if (!cancelled) setStatus(data);
       } catch (e) { if (!cancelled) setError(e instanceof Error ? e.message : "Chưa kết nối được bài học."); }
@@ -86,7 +90,7 @@ export default function OpticsAiReview({ preview = false, lesson = "optics" }: {
         // Save the token before requesting: a lost response can resume the same session.
         localStorage.setItem(key, JSON.stringify(credentials.current));
       }
-      const response = await fetch("/api/optics-ai", { method: "POST", headers: { "Content-Type": "application/json", "X-Optics-Session": credentials.current!.token },
+      const response = await studentFetch("/api/optics-ai", { method: "POST", headers: { "Content-Type": "application/json", "X-Optics-Session": credentials.current!.token },
         body: JSON.stringify({ action, preview, lesson, className, studentNumber, id: view?.id, version: view?.version, submission: draft }) });
       const data = await response.json(); if (!response.ok) throw new Error(data.error);
       if (credentials.current) { credentials.current.id = data.view.id; setHasSession(true); localStorage.setItem(key, JSON.stringify(credentials.current)); }
@@ -162,7 +166,7 @@ export default function OpticsAiReview({ preview = false, lesson = "optics" }: {
         <p>Khi em chọn sai, hệ thống gửi nội dung câu hỏi và phương án em đã chọn tới dịch vụ AI để viết gợi ý. Lớp và số thứ tự của em không được gửi đi.</p>
         <p>Đáp án được chấm bằng quy tắc cố định, không phải do AI quyết định. Nếu gợi ý nào chưa phù hợp, em bấm báo để cô xem lại.</p>
       </details>
-      <div className="ai-review-identity"><label>Lớp<select value={className} disabled={busy} onChange={e => setClassName(e.target.value)}>{classNames.map(c => <option key={c}>{c}</option>)}</select></label><label>Số thứ tự<select value={studentNumber} disabled={busy} onChange={e => setStudentNumber(Number(e.target.value))}>{studentNumbers.map(n => <option value={n} key={n}>{String(n).padStart(2, "0")}</option>)}</select></label></div>
+      {student ? <p className="sg-identity"><strong>{student.name}</strong><span>{className} · STT {String(studentNumber).padStart(2, "0")}</span></p> : <div className="ai-review-identity"><label>Lớp<select value={className} disabled={busy} onChange={e => setClassName(e.target.value)}>{classNames.map(c => <option key={c}>{c}</option>)}</select></label><label>Số thứ tự<select value={studentNumber} disabled={busy} onChange={e => setStudentNumber(Number(e.target.value))}>{studentNumbers.map(n => <option value={n} key={n}>{String(n).padStart(2, "0")}</option>)}</select></label></div>}
       {!ready ? <p role="status">Đang kiểm tra bài học…</p> : status && !status.configured ? <p className="ai-review-notice">Bài đã được xây dựng. Giáo viên cần kết nối dịch vụ AI để bắt đầu.</p> : status && !status.open ? <p className="ai-review-notice">Chờ giáo viên mở bài mới này.</p> : null}
       <button type="button" className="primary-button" disabled={busy || !ready || !status?.configured || !status.open} onClick={() => act("start")}>{busy ? "Đang mở lượt học…" : "Bắt đầu lộ trình →"}</button>
       {preview && hasSession && <button type="button" className="secondary-button" disabled={busy} onClick={() => { localStorage.removeItem(key); credentials.current = null; setHasSession(false); setError(""); }}>Xóa phiên xem thử trên máy này</button>}

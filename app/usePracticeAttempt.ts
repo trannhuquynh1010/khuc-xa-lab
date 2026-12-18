@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { isClassName, isRefractionQuizClassName, isStudentNumber } from "@/lib/classes";
 import { getPracticeDefinition, type PracticeAttemptStatus, type PracticeKey } from "@/lib/practice-attempt-types";
+import { studentFetch, useStudent } from "./student-client";
 import useDeviceDraft, { deviceDraftKey, isDraftRecord } from "./useDeviceDraft";
 
 type AttemptPhase = "idle" | "available" | "submitting" | "submitted";
@@ -15,8 +16,11 @@ function classAllowed(practiceKey: PracticeKey, className: string) {
 export default function usePracticeAttempt(practiceKey: PracticeKey, answers: unknown, completedCount: number, options?: { allowEarlySubmit?: boolean }) {
   const definition = getPracticeDefinition(practiceKey);
   const allowEarlySubmit = options?.allowEarlySubmit ?? false;
-  const [className, setClassName] = useState("");
-  const [studentNumber, setStudentNumber] = useState("");
+  const student = useStudent();
+  const [chosenClass, setClassName] = useState("");
+  const [chosenNumber, setStudentNumber] = useState("");
+  const className = student?.className ?? chosenClass;
+  const studentNumber = student ? String(student.studentNumber) : chosenNumber;
   const [phase, setPhase] = useState<AttemptPhase>("idle");
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
@@ -60,7 +64,7 @@ export default function usePracticeAttempt(practiceKey: PracticeKey, answers: un
   const refreshStatus = useCallback(async (signal?: AbortSignal) => {
     if (!identityReady) return;
     const params = new URLSearchParams({ practiceKey, className, studentNumber });
-    const response = await fetch(`/api/practice-attempts?${params}`, { cache: "no-store", signal });
+    const response = await studentFetch(`/api/practice-attempts?${params}`, { cache: "no-store", signal });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Chưa thể kiểm tra bài làm.");
     applyStatus(data as PracticeAttemptStatus);
@@ -92,7 +96,7 @@ export default function usePracticeAttempt(practiceKey: PracticeKey, answers: un
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       setSaving(true);
-      void fetch("/api/practice-attempts", {
+      void studentFetch("/api/practice-attempts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ practiceKey, className, studentNumber: Number(studentNumber), answers: JSON.parse(serializedAnswers), mode: "draft", website: "" }),
@@ -138,7 +142,7 @@ export default function usePracticeAttempt(practiceKey: PracticeKey, answers: un
     setMessageType("idle");
     setMessage("Đang gửi bài…");
     try {
-      const response = await fetch("/api/practice-attempts", {
+      const response = await studentFetch("/api/practice-attempts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ practiceKey, className, studentNumber: Number(studentNumber), answers, mode: "submit", website: "" }),

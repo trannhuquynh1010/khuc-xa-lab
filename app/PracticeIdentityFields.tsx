@@ -2,6 +2,7 @@
 
 import { classNames, formatStudentNumber, refractionQuizClassNames, studentNumbers } from "@/lib/classes";
 import type { PracticeKey } from "@/lib/practice-attempt-types";
+import { useStudent } from "./student-client";
 
 export default function PracticeIdentityFields({ practiceKey, className, studentNumber, onClassChange, onStudentNumberChange }: {
   practiceKey: PracticeKey;
@@ -10,6 +11,8 @@ export default function PracticeIdentityFields({ practiceKey, className, student
   onClassChange: (value: string) => void;
   onStudentNumberChange: (value: string) => void;
 }) {
+  const student = useStudent();
+  if (student) return <p className="sg-identity"><strong>{student.name}</strong><span>{className} · STT {formatStudentNumber(Number(studentNumber))}</span></p>;
   const availableClasses = practiceKey === "refraction-application" ? [...refractionQuizClassNames] : classNames;
   return (
     <div className="quiz-student-row practice-student-row">

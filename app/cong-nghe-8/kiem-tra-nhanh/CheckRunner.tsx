@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   QTYPE_LABEL, buildPaper, describeAnswer, fullCreditTries, gradeAnswer, gradeGrid, isAnswerComplete, itemPoints, maxTries, newSeed, summarizeItems,
-  type AttemptItems, type DrawnSeg, type GridQ, type Question,
+  type AttemptItems, type CheckModule, type DrawnSeg, type GridQ, type Question,
 } from "@/lib/cn8-checks";
 import { getCheckModule } from "@/lib/cn8-modules";
+import { studentFetch, useStudent } from "@/app/student-client";
 import CheckFigure from "./CheckFigure";
 import GridSketch from "./GridSketch";
 import { FillInput, HotspotInput, NumBox, PlaceInput, RulerInput, TfInput } from "./inputs";
@@ -39,8 +40,17 @@ function unpackSuspend(raw: string): Progress | null {
   }
 }
 
+function reportToCanvas(mod: CheckModule, p: Progress) {
+  const sum = summarizeItems(mod, p.items);
+  window.parent.postMessage({
+    type: "cn8", event: "state", module: mod.key,
+    score: p.best, passed: p.passed, complete: sum.complete, attemptScore: sum.score, suspend: packSuspend(p),
+  }, "*");
+}
+
 export default function CheckRunner({ moduleKey }: { moduleKey: string }) {
   const mod = getCheckModule(moduleKey)!;
+  const student = useStudent();
   const [mode, setMode] = useState<Mode>("detecting");
   const [learner, setLearner] = useState<Learner | null>(null);
   const [restored, setRestored] = useState(false);
@@ -72,11 +82,16 @@ export default function CheckRunner({ moduleKey }: { moduleKey: string }) {
       const name = typeof ev.data.learnerName === "string" ? ev.data.learnerName.slice(0, 80) : "";
       finish(id ? "scorm" : "practice", id ? { id, name } : null, typeof ev.data.suspend === "string" ? ev.data.suspend : "");
     };
+    // Đã đăng nhập bằng mã số học sinh: lưu theo tài khoản, dù mở từ Canvas hay mở thẳng trang web.
+    if (student) {
+      const own = window.setTimeout(() => finish("scorm", { id: student.code, name: student.name }), 0);
+      return () => window.clearTimeout(own);
+    }
     window.addEventListener("message", onMsg);
     if (embedded) window.parent.postMessage({ type: "cn8", event: "ready", module: moduleKey }, "*");
     const t = window.setTimeout(() => finish("practice", null), embedded ? 4000 : 0);
     return () => { window.removeEventListener("message", onMsg); window.clearTimeout(t); };
-  }, [moduleKey]);
+  }, [moduleKey, student]);
 
   /* ---------- khôi phục bài đang làm */
   useEffect(() => {
@@ -86,7 +101,7 @@ export default function CheckRunner({ moduleKey }: { moduleKey: string }) {
       let p: Progress | null = null;
       if (mode === "scorm" && learner) {
         try {
-          const res = await fetch(`/api/cn8-checks?${new URLSearchParams({ module: mod.key, learnerId: learner.id })}`, { cache: "no-store" });
+          const res = await studentFetch(`/api/cn8-checks?${new URLSearchParams({ module: mod.key, learnerId: learner.id })}`, { cache: "no-store" });
           const data = await res.json();
           if (res.ok && data.seed) p = { seed: data.seed, attempt: data.attempt, items: data.items ?? {}, best: data.best ?? 0, passed: Boolean(data.passed) };
         } catch { /* dùng suspend_data */ }
@@ -101,6 +116,8 @@ export default function CheckRunner({ moduleKey }: { moduleKey: string }) {
         const firstOpen = pp.findIndex((q) => { const r = items[q.id]; return !(r?.ok || r?.revealed || (r?.tries ?? 0) >= maxTries(q.type)); });
         setCurrent(firstOpen < 0 ? pp.length : firstOpen);
       }
+      // Điểm đã có khi làm thẳng trên web được chuyển sang Canvas ngay khi mở gói.
+      if (p && mode === "scorm") reportToCanvas(mod, p);
       setProg(p);
       setRestored(true);
     })();
@@ -113,7 +130,7 @@ export default function CheckRunner({ moduleKey }: { moduleKey: string }) {
     if (!data || mode !== "scorm" || !learner) return;
     setSave("saving");
     try {
-      const res = await fetch("/api/cn8-checks", {
+      const res = await studentFetch("/api/cn8-checks", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ module: mod.key, learnerId: learner.id, learnerName: learner.name, seed: data.seed, attempt: data.attempt, items: data.items }),
@@ -134,12 +151,8 @@ export default function CheckRunner({ moduleKey }: { moduleKey: string }) {
 
   const commit = (next: Progress) => {
     setProg(next);
-    const sum = summarizeItems(mod, next.items);
     if (mode === "scorm") {
-      window.parent.postMessage({
-        type: "cn8", event: "state", module: mod.key,
-        score: next.best, passed: next.passed, complete: sum.complete, attemptScore: sum.score, suspend: packSuspend(next),
-      }, "*");
+      reportToCanvas(mod, next);
       pending.current = next;
       void flush();
     } else {
@@ -191,7 +204,7 @@ export default function CheckRunner({ moduleKey }: { moduleKey: string }) {
           <li><b>Đúng hết tất cả các câu ngay lần đầu</b> (câu vẽ: trong 2 lần kiểm tra) → <b>được điểm cộng tại lớp</b>.</li>
           <li>Chưa đúng hết? Làm xong đề thì bấm <b>Làm đề mới</b> – mỗi đề một khác, điểm cao nhất được giữ lại.</li>
         </ul>
-        {mode === "practice" ? <p className="ck-note-box">Em đang mở bài ngoài Canvas: kết quả chỉ lưu trên máy này và <b>không tính điểm cộng</b>. Muốn được điểm cộng, hãy vào bài từ Module trên Canvas.</p> : null}
+        {mode === "practice" ? <p className="ck-note-box">Em đang làm thử: kết quả chỉ lưu trên máy này và <b>không tính điểm cộng</b>. Muốn được điểm cộng, hãy vào bài từ Module trên Canvas.</p> : null}
         <button type="button" className="ck-btn primary" onClick={start}>Bắt đầu làm bài →</button>
       </section>
     );
