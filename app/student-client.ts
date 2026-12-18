@@ -5,17 +5,9 @@ import type { StudentIdentity } from "@/lib/student-types";
 
 export const SESSION_LOST_EVENT = "student-session-lost";
 
-// Only set inside a Canvas frame, where the browser does not send our cookie.
-let frameToken = "";
-export function setFrameToken(token: string) {
-  frameToken = token;
-}
-
 /** `fetch` for student pages: carries the sign-in and notices when it has ended. */
 export async function studentFetch(input: string, init?: RequestInit) {
-  const headers = new Headers(init?.headers);
-  if (frameToken) headers.set("X-Student-Token", frameToken);
-  const response = await fetch(input, { ...init, headers });
+  const response = await fetch(input, init);
   if (response.status === 401) window.dispatchEvent(new Event(SESSION_LOST_EVENT));
   return response;
 }

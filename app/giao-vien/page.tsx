@@ -1,5 +1,5 @@
 import { isTeacherAuthenticated } from "@/lib/auth";
-import { activityDefinitions, getActivityDefinition, isActivityKey, type ActivityKey } from "@/lib/activities";
+import { getActivityDefinition, isActivityKey, type ActivityKey } from "@/lib/activities";
 import { isClassName, isRefractionQuizClassName } from "@/lib/classes";
 import { getPracticeAttemptSummary, getRefractionQuizClassSummary, listActivitySettings, listSchoolYears } from "@/lib/db";
 import { getCurrentSchoolYear, isSchoolYear } from "@/lib/school-years";
@@ -10,7 +10,6 @@ import { Hk1ReviewSection, loadTeacherActivityData, PracticeCollectionPanel, Ref
 import TeacherYearFilter from "./TeacherYearFilter";
 import ResetYearButton from "./ResetYearButton";
 import TeacherToggleSubmitButton from "./TeacherToggleSubmitButton";
-import TeacherActivityTabs from "./TeacherActivityTabs";
 import PhysicsBrand from "../PhysicsBrand";
 import OhmRaceDashboard from "./OhmRaceDashboard";
 import ResetPracticeButton from "./ResetPracticeButton";
@@ -18,6 +17,11 @@ import OpticsQuestDashboard from "./OpticsQuestDashboard";
 import TeacherClassFilter from "./TeacherClassFilter";
 import PrismLiveDashboard from "./PrismLiveDashboard";
 import OpticsAiDashboard from "./OpticsAiDashboard";
+import TeacherHome from "./TeacherHome";
+import "./teacher-lessons.css";
+import { canvasPhysicsActivities } from "@/lib/subjects";
+import { SITE_ORIGIN } from "@/lib/lessons";
+import CopyLink from "./bai-hoc/CopyLink";
 
 export default async function TeacherPage({ searchParams }: { searchParams: Promise<{ error?: string; tab?: string; class?: string; year?: string }> }) {
   const authenticated = await isTeacherAuthenticated();
@@ -39,7 +43,8 @@ export default async function TeacherPage({ searchParams }: { searchParams: Prom
     );
   }
 
-  const selectedKey: ActivityKey = isActivityKey(params.tab) ? params.tab : "refraction";
+  if (!isActivityKey(params.tab)) return <TeacherHome />;
+  const selectedKey: ActivityKey = params.tab;
   const selectedClass = isClassName(params.class) ? params.class : selectedKey === "refraction" ? "9H04" : "9H01";
   const selectedYear = isSchoolYear(params.year) ? params.year : getCurrentSchoolYear();
   const definition = getActivityDefinition(selectedKey);
@@ -70,42 +75,13 @@ export default async function TeacherPage({ searchParams }: { searchParams: Prom
     <main className="teacher-shell">
       <header className="teacher-header">
         <div className="teacher-header-copy"><PhysicsBrand /><p className="eyebrow">GIÁO VIÊN</p><h1>Bảng điều khiển</h1><p className="teacher-context"><strong>{selectedYear}</strong><span>{selectedClass}</span><span>{definition.shortLabel}</span></p></div>
-        <div className="teacher-actions"><Link className="secondary-button" href="/giao-vien/hoc-sinh">Học sinh</Link><Link className="secondary-button" href="/giao-vien/bai-hoc">Bài học &amp; SCORM</Link><Link className="secondary-button" href={`/giao-vien/phan-tich?year=${selectedYear}`}>▤ Phân tích</Link><Link className="secondary-button" href={`/giao-vien?tab=${selectedKey}&class=${selectedClass}&year=${selectedYear}`}>↻ Làm mới</Link><form action={logout}><button className="secondary-button" type="submit">Thoát</button></form></div>
+        <div className="teacher-actions"><Link className="secondary-button" href="/giao-vien">Các môn</Link><Link className="secondary-button" href="/giao-vien/hoc-sinh">Học sinh</Link><Link className="secondary-button" href={`/giao-vien/phan-tich?year=${selectedYear}`}>▤ Phân tích</Link><Link className="secondary-button" href={`/giao-vien?tab=${selectedKey}&class=${selectedClass}&year=${selectedYear}`}>↻ Làm mới</Link><form action={logout}><button className="secondary-button" type="submit">Thoát</button></form></div>
       </header>
 
-      <TeacherActivityTabs
-        items={activityDefinitions.map((activity) => ({ key: activity.key, shortLabel: activity.shortLabel, symbol: activity.symbol, isOpen: settings.find((item) => item.key === activity.key)?.isOpen ?? false }))}
-        selectedKey={selectedKey}
-        selectedClass={selectedClass}
-        selectedYear={selectedYear}
-      />
-
-      <section className="teacher-overview">
-        <div className="teacher-overview-head">
-          <div><p className="eyebrow">TỔNG QUAN</p><h2>Tất cả bài học ({activityDefinitions.length})</h2></div>
-          <div className="teacher-overview-counts">
-            <span className="open">● {settings.filter((item) => item.isOpen).length} đang mở</span>
-            <span className="closed">○ {activityDefinitions.length - settings.filter((item) => item.isOpen).length} đang đóng</span>
-          </div>
-        </div>
-        <div className="teacher-overview-grid">
-          {activityDefinitions.map((activity) => {
-            const isOpen = settings.find((item) => item.key === activity.key)?.isOpen ?? false;
-            return (
-              <Link
-                key={activity.key}
-                className={`teacher-overview-card ${isOpen ? "is-open" : ""} ${activity.key === selectedKey ? "selected" : ""}`}
-                href={`/giao-vien?tab=${activity.key}&class=${selectedClass}&year=${selectedYear}`}
-              >
-                <span className="teacher-overview-symbol" aria-hidden="true">{activity.symbol}</span>
-                <span className="teacher-overview-copy">
-                  <strong>{activity.shortLabel}</strong>
-                  <small className={isOpen ? "open" : "closed"}>{isOpen ? "● Đang mở cho học sinh" : "○ Đang đóng"}</small>
-                </span>
-              </Link>
-            );
-          })}
-        </div>
+      <nav className="tl-crumbs" aria-label="Đường dẫn"><Link href="/giao-vien">Bảng điều khiển</Link><span aria-hidden="true">›</span><Link href="/giao-vien/mon/ly9">Vật lí 9</Link><span aria-hidden="true">›</span><strong>{definition.shortLabel}</strong></nav>
+      <section className="tl-share">
+        <span>Học sinh vào bài: <CopyLink url={`${SITE_ORIGIN}/?activity=${selectedKey}`} /></span>
+        {canvasPhysicsActivities.includes(selectedKey) ? <a href={`/api/scorm?lesson=ly9-${selectedKey}`} download>Tải gói SCORM cho Canvas</a> : <span className="tl-muted">Bài có nộp câu trả lời: chỉ dùng trên web, không đưa lên Canvas.</span>}
       </section>
 
       <section className="academic-year-panel">

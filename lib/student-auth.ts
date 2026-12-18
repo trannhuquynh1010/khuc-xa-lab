@@ -7,7 +7,6 @@ import { getStudentAccount, isStudentLoginRequired } from "@/lib/student-db";
 import { createStudentToken, readStudentToken, STUDENT_SESSION_SECONDS } from "@/lib/student-token";
 import type { StudentIdentity } from "@/lib/student-types";
 
-export const STUDENT_TOKEN_HEADER = "X-Student-Token";
 const COOKIE_NAME = "lop_hoc_student";
 
 export function issueStudentToken(code: string, pinVersion: number) {
@@ -28,12 +27,10 @@ export async function clearStudentCookie() {
   (await cookies()).delete(COOKIE_NAME);
 }
 
-/**
- * Who is asking? Inside Canvas the page runs in a third-party frame where
- * browsers drop cookies, so it sends the token in a header instead.
- */
+/** Who is asking? Canvas lessons never sign in, so only the website cookie counts. */
 export async function getSignedInStudent(request: Request): Promise<StudentIdentity | null> {
-  const token = request.headers.get(STUDENT_TOKEN_HEADER) || (await cookies()).get(COOKIE_NAME)?.value;
+  void request;
+  const token = (await cookies()).get(COOKIE_NAME)?.value;
   const session = token ? readStudentToken(token, process.env.AUTH_SECRET ?? "") : null;
   const schoolYear = getCurrentSchoolYear();
   if (!session || session.schoolYear !== schoolYear) return null;

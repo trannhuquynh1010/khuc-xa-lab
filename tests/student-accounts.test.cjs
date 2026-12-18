@@ -84,3 +84,9 @@ test("the later of two STT columns and an internal student code are used", () =>
   assert.deepEqual(renumbered, []);
   assert.deepEqual(students.map((s) => [s.code, s.name, s.className, s.studentNumber]), [["6123", "Lê Văn An", "6A6", 1], ["6124", "Lý Thị Bé", "6A6", 2]]);
 });
+
+test("the school e-mail account gives the student code", () => {
+  const { normalizeStudentCode } = load("student-types");
+  assert.equal(normalizeStudentCode("23000001@lsts.edu.vn"), "23000001");
+  assert.equal(normalizeStudentCode(" 23000001 "), "23000001");
+});

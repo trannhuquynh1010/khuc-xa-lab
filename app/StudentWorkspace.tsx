@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { activityDefinitions, isActivityKey, type ActivityKey } from "@/lib/activities";
 import PhysicsBrand from "./PhysicsBrand";
+import { canvasPhysicsActivities } from "@/lib/subjects";
 import { isEmbedded, useLessonActive } from "./student-client";
 
 function ActivityToolLoading() {
@@ -71,7 +72,9 @@ export default function StudentWorkspace() {
   // No lesson opens by itself: the student must pick the one the teacher asked
   // for, so landing on the site never drops them into the wrong activity.
   const visibleActiveKey = activeKey && openKeys.includes(activeKey) ? activeKey : null;
-  useLessonActive(visibleActiveKey !== null);
+  // Lessons that hand in answers need the website; inside Canvas nothing is saved.
+  const webOnly = embedded && visibleActiveKey !== null && !canvasPhysicsActivities.includes(visibleActiveKey);
+  useLessonActive(visibleActiveKey !== null && !webOnly);
   const showPicker = Boolean(openKeys.length) && visibleActiveKey === null;
   // Keeps the address bar in step, so a refresh or the back button behaves.
   const pickActivity = useCallback((key: ActivityKey | null) => {
@@ -147,6 +150,8 @@ export default function StudentWorkspace() {
         <div className="waiting-card workspace-loading-card"><span className="loading-dot" /><div><h2>Đang chuẩn bị lớp học</h2><p>Hệ thống đang kiểm tra hoạt động giáo viên đã mở.</p></div></div>
       ) : loadError && activities === null ? (
         <div className="waiting-card"><h2>Mất kết nối</h2><button type="button" className="secondary-button" onClick={loadActivities}>Thử lại</button></div>
+      ) : webOnly ? (
+        <div className="waiting-card"><span className="lock-symbol">↗</span><div><h2>Bài này làm trên trang web</h2><p>Bài cần nộp câu trả lời nên không làm trong Canvas được.</p><a className="primary-button" href={`/?activity=${visibleActiveKey}`} target="_blank" rel="noopener">Mở trang web →</a></div></div>
       ) : embedded && !visibleActiveKey ? (
         <div className="waiting-card"><span className="lock-symbol">⌁</span><div><h2>Cô chưa mở bài này</h2><p>Em giữ nguyên trang, bài sẽ tự hiện khi cô mở.</p></div></div>
       ) : !openKeys.length ? (

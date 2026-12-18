@@ -59,8 +59,6 @@ export async function POST(request: Request) {
     }
     const token = issueStudentToken(code, pinVersion);
     const student = { code: account.code, name: account.name, className: account.className, studentNumber: account.studentNumber };
-    // In a Canvas frame the cookie would be dropped, so the page keeps the token itself.
-    if (body.embedded === true) return reply({ student, token });
     await setStudentCookie(token);
     return reply({ student });
   } catch (error) {

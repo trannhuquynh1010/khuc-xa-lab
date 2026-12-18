@@ -14,7 +14,8 @@ import { FillInput, HotspotInput, NumBox, PlaceInput, RulerInput, TfInput } from
 type SaveState = "idle" | "saving" | "saved" | "error";
 type Learner = { id: string; name: string };
 type Progress = { seed: number; attempt: number; items: AttemptItems; best: number; passed: boolean };
-type Mode = "detecting" | "scorm" | "practice";
+// scorm: trong Canvas, lưu ở Canvas · account: đăng nhập trên web, lưu ở web · practice: chỉ lưu trên máy
+type Mode = "detecting" | "scorm" | "account" | "practice";
 
 const letter = (i: number) => String.fromCharCode(65 + i);
 const storeKey = (k: string) => `cn8-check:${k}`;
@@ -82,9 +83,9 @@ export default function CheckRunner({ moduleKey }: { moduleKey: string }) {
       const name = typeof ev.data.learnerName === "string" ? ev.data.learnerName.slice(0, 80) : "";
       finish(id ? "scorm" : "practice", id ? { id, name } : null, typeof ev.data.suspend === "string" ? ev.data.suspend : "");
     };
-    // Đã đăng nhập bằng mã số học sinh: lưu theo tài khoản, dù mở từ Canvas hay mở thẳng trang web.
-    if (student) {
-      const own = window.setTimeout(() => finish("scorm", { id: student.code, name: student.name }), 0);
+    // Mở thẳng trang web và đã đăng nhập: lưu theo tài khoản trên web.
+    if (student && !embedded) {
+      const own = window.setTimeout(() => finish("account", { id: student.code, name: student.name }), 0);
       return () => window.clearTimeout(own);
     }
     window.addEventListener("message", onMsg);
@@ -99,13 +100,15 @@ export default function CheckRunner({ moduleKey }: { moduleKey: string }) {
     let cancelled = false;
     (async () => {
       let p: Progress | null = null;
-      if (mode === "scorm" && learner) {
+      if (mode === "account" && learner) {
         try {
           const res = await studentFetch(`/api/cn8-checks?${new URLSearchParams({ module: mod.key, learnerId: learner.id })}`, { cache: "no-store" });
           const data = await res.json();
           if (res.ok && data.seed) p = { seed: data.seed, attempt: data.attempt, items: data.items ?? {}, best: data.best ?? 0, passed: Boolean(data.passed) };
-        } catch { /* dùng suspend_data */ }
-        if (!p && suspendRef.current) p = unpackSuspend(suspendRef.current);
+        } catch { /* bắt đầu đề mới */ }
+      } else if (mode === "scorm") {
+        // Trong Canvas: tiến độ nằm ở Canvas (cmi.suspend_data), web không lưu gì.
+        if (suspendRef.current) p = unpackSuspend(suspendRef.current);
       } else {
         try { p = unpackSuspend(localStorage.getItem(storeKey(mod.key)) ?? ""); } catch { /* bỏ qua */ }
       }
@@ -116,8 +119,6 @@ export default function CheckRunner({ moduleKey }: { moduleKey: string }) {
         const firstOpen = pp.findIndex((q) => { const r = items[q.id]; return !(r?.ok || r?.revealed || (r?.tries ?? 0) >= maxTries(q.type)); });
         setCurrent(firstOpen < 0 ? pp.length : firstOpen);
       }
-      // Điểm đã có khi làm thẳng trên web được chuyển sang Canvas ngay khi mở gói.
-      if (p && mode === "scorm") reportToCanvas(mod, p);
       setProg(p);
       setRestored(true);
     })();
@@ -127,7 +128,7 @@ export default function CheckRunner({ moduleKey }: { moduleKey: string }) {
   /* ---------- lưu: localStorage / Canvas (SCORM) / máy chủ */
   const flush = useCallback(async () => {
     const data = pending.current;
-    if (!data || mode !== "scorm" || !learner) return;
+    if (!data || mode !== "account" || !learner) return;
     setSave("saving");
     try {
       const res = await studentFetch("/api/cn8-checks", {
@@ -153,6 +154,7 @@ export default function CheckRunner({ moduleKey }: { moduleKey: string }) {
     setProg(next);
     if (mode === "scorm") {
       reportToCanvas(mod, next);
+    } else if (mode === "account") {
       pending.current = next;
       void flush();
     } else {
@@ -204,7 +206,7 @@ export default function CheckRunner({ moduleKey }: { moduleKey: string }) {
           <li><b>Đúng hết tất cả các câu ngay lần đầu</b> (câu vẽ: trong 2 lần kiểm tra) → <b>được điểm cộng tại lớp</b>.</li>
           <li>Chưa đúng hết? Làm xong đề thì bấm <b>Làm đề mới</b> – mỗi đề một khác, điểm cao nhất được giữ lại.</li>
         </ul>
-        {mode === "practice" ? <p className="ck-note-box">Em đang làm thử: kết quả chỉ lưu trên máy này và <b>không tính điểm cộng</b>. Muốn được điểm cộng, hãy vào bài từ Module trên Canvas.</p> : null}
+        {mode === "practice" ? <p className="ck-note-box">Em đang làm thử: kết quả chỉ lưu trên máy này và <b>không tính điểm cộng</b>. Muốn được điểm cộng, hãy vào bài từ Module trên Canvas hoặc đăng nhập bằng mã số học sinh.</p> : null}
         <button type="button" className="ck-btn primary" onClick={start}>Bắt đầu làm bài →</button>
       </section>
     );
@@ -229,7 +231,7 @@ export default function CheckRunner({ moduleKey }: { moduleKey: string }) {
           })}
           <button type="button" className={`ck-dot sum ${onSummary ? "cur" : ""}`} onClick={() => setCurrent(paper.length)} aria-label="Tổng kết">★</button>
         </nav>
-        <span className={`ck-save ${save}`}>{mode !== "scorm" ? "" : save === "saving" ? "Đang lưu…" : save === "saved" ? "Đã lưu ✓" : save === "error" ? "Chưa lưu được – đang thử lại" : ""}</span>
+        <span className={`ck-save ${save}`}>{mode !== "account" ? "" : save === "saving" ? "Đang lưu…" : save === "saved" ? "Đã lưu ✓" : save === "error" ? "Chưa lưu được – đang thử lại" : ""}</span>
       </div>
 
       {!onSummary ? (
@@ -256,7 +258,7 @@ export default function CheckRunner({ moduleKey }: { moduleKey: string }) {
           {sum.complete && sum.perfect ? (
             <div className="ck-win" role="status">
               <strong>🎉 Đúng hết {sum.total}/{sum.total} câu!</strong>
-              <span>{mode === "scorm" ? <>Em đã đạt <b>điểm cộng</b>. Kết quả đã gửi lên Canvas.</> : <>Giỏi lắm! (Bài làm ngoài Canvas không được ghi điểm cộng.)</>}</span>
+              <span>{mode === "scorm" ? <>Em đã đạt <b>điểm cộng</b>. Kết quả đã gửi lên Canvas.</> : mode === "account" ? <>Em đã đạt <b>điểm cộng</b>. Kết quả đã lưu cho cô.</> : <>Giỏi lắm! (Bài làm ngoài Canvas không được ghi điểm cộng.)</>}</span>
             </div>
           ) : (
             <h2>Điểm đề này: {sum.complete ? sum.score : "…"} / 100 · đúng trọn {sum.full}/{sum.total} câu</h2>

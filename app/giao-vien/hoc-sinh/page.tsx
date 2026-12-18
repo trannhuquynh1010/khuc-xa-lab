@@ -13,7 +13,7 @@ export default async function RosterPage() {
     <main className="teacher-shell">
       <header className="teacher-header">
         <div className="teacher-header-copy"><p className="eyebrow">GIÁO VIÊN</p><h1>Học sinh</h1></div>
-        <div className="teacher-actions"><Link className="secondary-button" href="/giao-vien">← Bảng điều khiển</Link><Link className="secondary-button" href="/giao-vien/bai-hoc">Bài học &amp; SCORM</Link></div>
+        <div className="teacher-actions"><Link className="secondary-button" href="/giao-vien">← Các môn</Link></div>
       </header>
       <RosterManager />
     </main>

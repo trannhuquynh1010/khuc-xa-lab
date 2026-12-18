@@ -38,8 +38,9 @@ export function normalizeClassName(value: unknown): string | null {
   return known ?? `${grade}${letter}${String(number).padStart(2, "0")}`;
 }
 
+/** Accepts the bare code or the school account "code@lsts.edu.vn". */
 export function normalizeStudentCode(value: unknown): string | null {
-  const code = String(value ?? "").trim().toUpperCase().replace(/\s+/g, "");
+  const code = String(value ?? "").trim().split("@")[0].toUpperCase().replace(/\s+/g, "");
   return /^[A-Z0-9._-]{2,32}$/.test(code) ? code : null;
 }
 

@@ -10,9 +10,9 @@ type Count = { moduleKey: string; count: number; passed: number };
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 const when = (s: string) => new Date(s).toLocaleString("vi-VN", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
-export default function CheckDashboard() {
+export default function CheckDashboard({ initialModule }: { initialModule?: string } = {}) {
   const modules = checkModules;
-  const [moduleKey, setModuleKey] = useState(modules[0].key);
+  const [moduleKey, setModuleKey] = useState(modules.find((m) => m.key === initialModule)?.key ?? modules[0].key);
   const [rows, setRows] = useState<Row[]>([]);
   const [counts, setCounts] = useState<Count[]>([]);
   const [error, setError] = useState("");

@@ -5,3 +5,6 @@ export const subjects: { key: Subject; grade: string; label: string; href: strin
   { key: "cn8", grade: "8", label: "Công nghệ 8", href: "/cong-nghe-8" },
   { key: "cn6", grade: "6", label: "Công nghệ 6", href: "/cong-nghe-6" },
 ];
+
+/** Physics lessons with no answers to hand in (pure simulations): the only ones offered to Canvas. */
+export const canvasPhysicsActivities: readonly string[] = ["magnet-train", "dragonfly-balance"];
