@@ -68,6 +68,8 @@ export default function CheckDashboard({ initialModule }: { initialModule?: stri
   return (
     <div className="ckd">
       <section className="ck-card ckd-filters">
+        {/* Opened from one lesson: show that lesson only. */}
+        {initialModule ? null : (
         <div className="ckd-modules" role="tablist" aria-label="Chọn module">
           {modules.map((m) => {
             const c = counts.find((x) => x.moduleKey === m.key);
@@ -78,6 +80,7 @@ export default function CheckDashboard({ initialModule }: { initialModule?: stri
             );
           })}
         </div>
+        )}
         <div className="ckd-row">
           <span className="ckd-link">Gói SCORM cho Canvas: <a href={`/cong-nghe-8/scorm/CN8_KTN${mod.order}_${mod.key}.zip`} download>CN8_KTN{mod.order}_{mod.key}.zip</a> · Xem thử: <a href={`/cong-nghe-8/kiem-tra-nhanh/${mod.key}`} target="_blank" rel="noreferrer">/cong-nghe-8/kiem-tra-nhanh/{mod.key}</a></span>
           <span className="ckd-time">{error ? <span className="ck-err">{error}</span> : loadedAt ? `Cập nhật ${loadedAt}` : "Đang tải…"}</span>

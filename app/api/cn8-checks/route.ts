@@ -3,6 +3,8 @@ import { sanitizeItems, summarizeItems } from "@/lib/cn8-checks";
 import { getCheckModule } from "@/lib/cn8-modules";
 import { getCn8Result, saveCn8Result } from "@/lib/cn8-db";
 import { getCurrentSchoolYear } from "@/lib/school-years";
+import { isLessonOpen } from "@/lib/lesson-settings";
+import { isTeacherAuthenticated } from "@/lib/auth";
 import { refuseOtherStudent } from "@/lib/student-auth";
 
 export const runtime = "nodejs";
@@ -38,6 +40,7 @@ export async function POST(request: Request) {
     }
     const refusal = await refuseOtherStudent(request, { code: body.learnerId });
     if (refusal) return refusal;
+    if (!(await isLessonOpen(`cn8-${mod.key}`)) && !(await isTeacherAuthenticated())) return NextResponse.json({ error: "Cô đã đóng bài này." }, { status: 403 });
     if (JSON.stringify(body.items ?? {}).length > 40_000) return NextResponse.json({ error: "Dữ liệu quá lớn." }, { status: 400 });
     const items = sanitizeItems(mod, body.items);
     if (!items) return NextResponse.json({ error: "Dữ liệu bài làm không hợp lệ." }, { status: 400 });

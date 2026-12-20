@@ -19,3 +19,4 @@
 .ck-embed .sg-bar nav, .ck-embed .workspace-hero, .ck-embed .lesson-back, .ck-embed .student-activity-menu, .ck-embed .page-shell > footer, .ck-embed .pj-back { display: none; }
 .ck-embed .sg-bar { justify-content: flex-end; margin-bottom: 8px; }
 .sg-who button, .sg-bar button { flex: none; white-space: nowrap; }
+.lg-closed { margin: 0 0 12px; padding: 10px 16px; border-radius: 12px; background: #ffe9c7; font-size: .82rem; font-weight: 700; }

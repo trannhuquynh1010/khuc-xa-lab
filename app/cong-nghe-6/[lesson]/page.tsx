@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import LessonActive from "@/app/LessonActive";
+import LessonGuard from "@/app/LessonGuard";
 import StudentGate from "@/app/StudentGate";
 import { cn6Lessons, getCn6Lesson } from "@/lib/cn6-lessons";
 import "../../cong-nghe-8/projection.css";
@@ -22,9 +22,10 @@ export default async function Cn6LessonPage({ params }: { params: Promise<{ less
   return (
     <main className="page-shell pj-page">
       <StudentGate subject="cn6">
-        <LessonActive />
         <Link href="/cong-nghe-6" className="pj-back">← Các bài Công nghệ 6</Link>
-        <iframe className="cn6-frame" src={`/cong-nghe-6/${lesson.slug}.html`} title={lesson.title} allow="fullscreen" />
+        <LessonGuard lessonKey={`cn6-${lesson.slug}`}>
+          <iframe className="cn6-frame" src={`/cong-nghe-6/${lesson.slug}.html`} title={lesson.title} allow="fullscreen" />
+        </LessonGuard>
       </StudentGate>
     </main>
   );

@@ -1,38 +1,6 @@
-import type { Metadata } from "next";
-import Link from "next/link";
-import { isTeacherAuthenticated } from "@/lib/auth";
-import { cn8Login } from "./actions";
-import CheckDashboard from "./CheckDashboard";
-import "../projection.css";
-import "../checks.css";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Giáo viên · Kiểm tra nhanh | Công nghệ 8" };
-
-export default async function Cn8TeacherPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
-  const params = await searchParams;
-  if (!(await isTeacherAuthenticated())) {
-    return (
-      <main className="page-shell pj-page">
-        <form action={cn8Login} className="ck-card ck-login">
-          <p className="eyebrow">GIÁO VIÊN · CÔNG NGHỆ 8</p>
-          <h1>Đăng nhập</h1>
-          <label>Mật khẩu<input type="password" name="password" required autoComplete="current-password" autoFocus /></label>
-          {params.error ? <p className="ck-err" role="alert">Sai mật khẩu.</p> : null}
-          <button className="ck-btn primary" type="submit">Tiếp tục →</button>
-          <Link href="/cong-nghe-8/kiem-tra-nhanh">← Trang học sinh</Link>
-        </form>
-      </main>
-    );
-  }
-  return (
-    <main className="page-shell pj-page">
-      <header className="pj-hero ck-hero">
-        <Link href="/cong-nghe-8" className="pj-back">← Công nghệ 8</Link>
-        <p className="eyebrow">GIÁO VIÊN · KIỂM TRA NHANH TRƯỚC THỰC HÀNH</p>
-        <h1>Học sinh đã hiểu bài chưa?</h1>
-        <p>Kết quả học sinh làm qua Canvas hoặc đăng nhập trên web, tự cập nhật mỗi 5 giây. Học sinh đúng hết một đề được đánh dấu “Điểm cộng”. Tải gói SCORM của từng module ở cuối trang.</p>
-      </header>
-      <CheckDashboard />
-    </main>
-  );
+/** Each quick check now has its own page under the Công nghệ 8 subject. */
+export default function Cn8TeacherPage() {
+  redirect("/giao-vien/mon/cn8");
 }

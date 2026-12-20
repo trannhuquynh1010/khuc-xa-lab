@@ -6,6 +6,8 @@ import { getLesson, lessons, SITE_ORIGIN, teacherLessonHref } from "@/lib/lesson
 import { subjects } from "@/lib/subjects";
 import CheckDashboard from "@/app/cong-nghe-8/giao-vien/CheckDashboard";
 import CopyLink from "../../bai-hoc/CopyLink";
+import LessonToggle from "../../LessonToggle";
+import { isLessonOpen } from "@/lib/lesson-settings";
 import "../../hoc-sinh/roster.css";
 import "../../teacher-lessons.css";
 import "@/app/cong-nghe-8/projection.css";
@@ -25,13 +27,14 @@ export default async function LessonDetail({ params }: { params: Promise<{ key: 
   if (!lesson) notFound();
   if (lesson.subject === "ly9") redirect(teacherLessonHref(lesson));
   const subject = subjects.find((item) => item.key === lesson.subject)!;
+  const open = await isLessonOpen(lesson.key, true);
   const checkModule = lesson.key.startsWith("cn8-") && lesson.scored ? lesson.key.slice(4) : null;
   return (
     <main className="teacher-shell">
       <nav className="tl-crumbs" aria-label="Đường dẫn"><Link href="/giao-vien">Bảng điều khiển</Link><span aria-hidden="true">›</span><Link href={`/giao-vien/mon/${subject.key}`}>{subject.label}</Link><span aria-hidden="true">›</span><strong>{lesson.title}</strong></nav>
       <header className="teacher-header">
         <div className="teacher-header-copy"><p className="eyebrow">{subject.label.toUpperCase()} · {lesson.note.toUpperCase()}</p><h1>{lesson.title}</h1></div>
-        <div className="teacher-actions"><a className="secondary-button" href={lesson.path} target="_blank" rel="noopener">Mở như học sinh ↗</a></div>
+        <div className="teacher-actions"><span className={`status-badge ${open ? "open" : "closed"}`}>{open ? "● Đang mở" : "○ Đang đóng"}</span><LessonToggle keys={[lesson.key]} open={open} /><a className="secondary-button" href={lesson.path} target="_blank" rel="noopener">Mở như học sinh ↗</a></div>
       </header>
       <section className="tl-share">
         <span>Học sinh vào bài: <CopyLink url={`${SITE_ORIGIN}${lesson.path}`} /></span>

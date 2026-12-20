@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import StudentGate from "@/app/StudentGate";
-import LessonActive from "@/app/LessonActive";
+import LessonGuard from "@/app/LessonGuard";
 import ProjectionExplorer from "../ProjectionExplorer";
 import "../projection.css";
 
@@ -20,8 +20,7 @@ export default function ProjectionPage() {
         <h1>Hình chiếu vuông góc 3D</h1>
         <p>Xoay vật thể, chiếu lên ba mặt phẳng hình chiếu rồi mở ra thành bản vẽ ba hình chiếu (phương pháp chiếu góc thứ nhất).</p>
       </header>
-      <LessonActive />
-      <ProjectionExplorer />
+      <LessonGuard lessonKey="cn8-hinh-chieu"><ProjectionExplorer /></LessonGuard>
       </StudentGate>
     </main>
   );
