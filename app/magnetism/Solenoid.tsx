@@ -1,16 +1,23 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { clipsHeld, fieldAt, solenoidNorth, type Pole } from "@/lib/magnetism";
+import { barPoles, clipsHeld, fieldAt, fieldLines, solenoidNorth, type Pole } from "@/lib/magnetism";
 import styles from "./magnetism.module.css";
-import { arrowHead, Conclusion, drawLine, H, Missions, NORTH, SOUTH, useFrame, useSharpCanvas, W } from "./shared";
+import { arrowHead, Conclusion, drawBar, drawLine, H, Missions, NORTH, SOUTH, useFrame, useSharpCanvas, W } from "./shared";
 
 const LEFT = 220;
 const RIGHT = 420;
 const CY = 165;
 const RY = 58;
 const RX = 11;
-const ROWS = [-40, -20, 0, 20, 40];
+
+type Filing = { x: number; y: number; angle: number; rest: number; field: number; strength: number };
+
+/** Places on the table where no iron filings fall: battery, wires, compasses, paper clips. */
+function covered(x: number, y: number, coil: boolean) {
+  if (Math.hypot(x - 120, y - CY) < 30 || Math.hypot(x - 520, y - CY) < 30) return true;
+  return coil && (y > 296 || (x > 455 && y > 232));
+}
 
 export default function Solenoid() {
   const canvas = useRef<HTMLCanvasElement | null>(null);
@@ -25,36 +32,57 @@ export default function Solenoid() {
   const [rightFor, setRightFor] = useState<Set<boolean>>(new Set());
   const [bestClips, setBestClips] = useState(0);
   const [triedCore, setTriedCore] = useState(false);
+  const [magnet, setMagnet] = useState(false);
+  const [filingsFor, setFilingsFor] = useState<Set<string>>(new Set());
+  const filings = useRef<Filing[]>([]);
   const phase = useRef(0);
   const needles = useRef([-Math.PI / 2, -Math.PI / 2]);
 
   const north = solenoidNorth(frontUp);
-  const strength = (turns * current * (core ? 3 : 1)) / 48;
   const clips = on ? clipsHeld(turns, current) * (core ? 3 : 1) : 0;
 
+  const active = on || magnet;
   const field = useMemo(() => {
-    if (!on) return { poles: [] as Pole[], lines: [] as { x: number; y: number }[][], inside: [] as number[] };
-    const nx = north === "left" ? LEFT : RIGHT;
-    const sx = north === "left" ? RIGHT : LEFT;
-    const poles: Pole[] = [...ROWS.map((t) => ({ x: nx, y: CY + t, q: 0.2 })), ...ROWS.map((t) => ({ x: sx, y: CY + t, q: -0.2 }))];
-    // Drawn like the textbook figure: each line leaves the N face, loops round outside and enters the S face.
-    // Lines nearer the axis loop further out. Stronger coil = more lines.
-    const count = Math.max(1, Math.min(3, Math.round(strength * 3)));
-    const out = north === "left" ? -1 : 1;
-    const loops = [[45, 18, 34], [30, 46, 62], [15, 78, 92]].slice(0, count);
-    const bezier = (p: number[][]) => Array.from({ length: 25 }, (_, i) => {
-      const t = i / 24; const u = 1 - t;
-      return { x: u * u * u * p[0][0] + 3 * u * u * t * p[1][0] + 3 * u * t * t * p[2][0] + t * t * t * p[3][0], y: u * u * u * p[0][1] + 3 * u * u * t * p[1][1] + 3 * u * t * t * p[2][1] + t * t * t * p[3][1] };
-    });
-    const mid = (LEFT + RIGHT) / 2;
-    const lines = loops.flatMap(([offset, gap, reach]) => [-1, 1].map((side) => {
-      const y0 = CY + side * offset;
-      const yTop = CY + side * (RY + gap);
-      return [...bezier([[nx, y0], [nx + out * reach, y0], [nx + out * reach, yTop], [mid, yTop]]), ...bezier([[mid, yTop], [sx - out * reach, yTop], [sx - out * reach, y0], [sx, y0]]).slice(1)];
-    }));
-    const inside = [0, ...loops.flatMap(([offset]) => [-offset, offset])];
+    if (!active) return { poles: [] as Pole[], lines: [] as { x: number; y: number }[][], inside: [] as number[] };
+    // The coil and the bar magnet use the same model, so their filings and field lines look the same.
+    const length = RIGHT - LEFT + 20;
+    const poles = barPoles((LEFT + RIGHT) / 2, CY, north === "right" ? 0 : Math.PI, length, 80);
+    const body = (x: number, y: number) => Math.abs(x - (LEFT + RIGHT) / 2) < length / 2 + 2 && Math.abs(y - CY) < (magnet ? 36 : RY);
+    const lines = fieldLines(poles, { w: W, h: H }, 4, true)
+      .filter((line) => line.length > 4 && !body(line[Math.floor(line.length / 2)].x, line[Math.floor(line.length / 2)].y));
+    const inside = magnet ? [] : [0, -20, 20, -40, 40];
     return { poles, lines, inside };
-  }, [on, north, strength]);
+  }, [active, magnet, north]);
+
+  function sprinkle() {
+    const list: Filing[] = [];
+    let guard = 0;
+    while (list.length < 1100 && guard++ < 5000) {
+      const x = Math.random() * W;
+      const y = Math.random() * H;
+      if (covered(x, y, false)) continue;
+      const rest = Math.random() * Math.PI;
+      list.push({ x, y, angle: rest, rest, field: 0, strength: 0 });
+    }
+    filings.current = list;
+    alignedFor.current = null;
+    if (active) setFilingsFor((old) => new Set(old).add(magnet ? "magnet" : "coil"));
+  }
+
+  // Filings line up with the field: set each one's direction and how dark it looks.
+  const alignedFor = useRef<unknown>(null);
+  function align() {
+    const list = filings.current;
+    alignedFor.current = field;
+    if (!list.length) return;
+    const strengths = list.map((f) => {
+      const b = fieldAt(field.poles, f.x, f.y);
+      f.field = Math.atan2(b.y, b.x);
+      return Math.hypot(b.x, b.y);
+    });
+    const ref = [...strengths].sort((x, y) => x - y)[Math.floor(strengths.length * 0.9)] || 1;
+    list.forEach((f, i) => { f.strength = Math.min(1, 0.15 + 0.85 * Math.sqrt(strengths[i] / ref)); });
+  }
 
   function power() {
     const next = !on;
@@ -64,6 +92,7 @@ export default function Solenoid() {
       setResult({ right, north });
       if (right) setRightFor((old) => new Set(old).add(frontUp));
     }
+    if (next && filings.current.length) setFilingsFor((old) => new Set(old).add("coil"));
     if (next) setBestClips((best) => Math.max(best, clipsHeld(turns, current) * (core ? 3 : 1)));
   }
 
@@ -79,6 +108,26 @@ export default function Solenoid() {
     if (on) setBestClips((best) => Math.max(best, nextClips));
   }
 
+  // Compasses at both ends point along the field (or to the Earth's north when there is none).
+  function drawCompasses(ctx: CanvasRenderingContext2D, dt: number) {
+    [[120, CY], [520, CY]].forEach(([x, y], index) => {
+      let target = -Math.PI / 2;
+      if (active) { const b = fieldAt(field.poles, x, y); target = Math.atan2(b.y, b.x); }
+      let delta = target - needles.current[index];
+      while (delta > Math.PI) delta -= 2 * Math.PI;
+      while (delta < -Math.PI) delta += 2 * Math.PI;
+      needles.current[index] += delta * Math.min(1, dt * 6);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.fillStyle = "#fff"; ctx.strokeStyle = "#171717"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, 0, 24, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.rotate(needles.current[index]);
+      ctx.fillStyle = NORTH; ctx.beginPath(); ctx.moveTo(20, 0); ctx.lineTo(0, -5); ctx.lineTo(0, 5); ctx.fill();
+      ctx.fillStyle = SOUTH; ctx.beginPath(); ctx.moveTo(-20, 0); ctx.lineTo(0, -5); ctx.lineTo(0, 5); ctx.fill();
+      ctx.restore();
+    });
+  }
+
   useFrame(canvas, (dt) => {
     const ctx = canvas.current?.getContext("2d");
     if (!ctx) return;
@@ -86,6 +135,29 @@ export default function Solenoid() {
     ctx.fillStyle = "#f6f1e7";
     ctx.fillRect(0, 0, W, H);
     const step = (RIGHT - LEFT) / (turns - 1);
+
+    // Iron filings on the table: scattered at random until there is a field, then they line up.
+    if (alignedFor.current !== field) align();
+    ctx.lineCap = "round";
+    ctx.lineWidth = 1.4;
+    for (const f of filings.current) {
+      if (!magnet && covered(f.x, f.y, true)) continue;
+      let target = active ? f.field : f.rest;
+      while (target - f.angle > Math.PI / 2) target -= Math.PI;
+      while (target - f.angle < -Math.PI / 2) target += Math.PI;
+      f.angle += (target - f.angle) * Math.min(1, dt * 5);
+      ctx.strokeStyle = `rgba(40, 40, 44, ${active ? f.strength : 0.4})`;
+      ctx.beginPath();
+      ctx.moveTo(f.x - Math.cos(f.angle) * 4, f.y - Math.sin(f.angle) * 4);
+      ctx.lineTo(f.x + Math.cos(f.angle) * 4, f.y + Math.sin(f.angle) * 4);
+      ctx.stroke();
+    }
+    if (magnet) {
+      for (const line of field.lines) drawLine(ctx, line, "rgba(214, 40, 40, .8)");
+      drawBar(ctx, (LEFT + RIGHT) / 2, CY, north === "right" ? 0 : Math.PI, RIGHT - LEFT + 20, 70);
+      drawCompasses(ctx, dt);
+      return;
+    }
 
     // Iron core and the back halves of the turns.
     if (core) {
@@ -153,23 +225,7 @@ export default function Solenoid() {
     ctx.fillStyle = "#171717"; ctx.font = "800 12px system-ui, sans-serif";
     ctx.fillText(on ? "K đóng" : "K mở", 320, 350);
 
-    // Compasses at both ends point along the field (or to the Earth's north when off).
-    [[120, CY], [520, CY]].forEach(([x, y], index) => {
-      let target = -Math.PI / 2;
-      if (on) { const b = fieldAt(field.poles, x, y); target = Math.atan2(b.y, b.x); }
-      let delta = target - needles.current[index];
-      while (delta > Math.PI) delta -= 2 * Math.PI;
-      while (delta < -Math.PI) delta += 2 * Math.PI;
-      needles.current[index] += delta * Math.min(1, dt * 6);
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.fillStyle = "#fff"; ctx.strokeStyle = "#171717"; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(0, 0, 24, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.rotate(needles.current[index]);
-      ctx.fillStyle = NORTH; ctx.beginPath(); ctx.moveTo(20, 0); ctx.lineTo(0, -5); ctx.lineTo(0, 5); ctx.fill();
-      ctx.fillStyle = SOUTH; ctx.beginPath(); ctx.moveTo(-20, 0); ctx.lineTo(0, -5); ctx.lineTo(0, 5); ctx.fill();
-      ctx.restore();
-    });
+    drawCompasses(ctx, dt);
 
     // Pole labels once the current flows.
     if (on) {
@@ -188,11 +244,16 @@ export default function Solenoid() {
     }
   });
 
-  const done = [rightFor.size >= 2, bestClips >= 12, triedCore];
+
+  const done = [rightFor.size >= 2, bestClips >= 12, triedCore, filingsFor.size >= 2];
 
   return (
     <div className={styles.lab}>
-      <div className={styles.row} role="group" aria-label="Dự đoán">
+      <div className={styles.row} role="group" aria-label="Ống dây hay nam châm thẳng">
+        <button type="button" className={styles.chip} aria-pressed={!magnet} onClick={() => { setMagnet(false); if (on && filings.current.length) setFilingsFor((old) => new Set(old).add("coil")); }}>Ống dây</button>
+        <button type="button" className={styles.chip} aria-pressed={magnet} onClick={() => { setMagnet(true); if (filings.current.length) setFilingsFor((old) => new Set(old).add("magnet")); }}>Thay bằng nam châm thẳng</button>
+      </div>
+      <div className={styles.row} role="group" aria-label="Dự đoán" hidden={magnet}>
         <span className={styles.label}>Trước khi đóng khoá K, em đoán:</span>
         <button type="button" className={styles.chip} aria-pressed={guess === "left"} disabled={on} onClick={() => setGuess("left")}>Đầu trái là N</button>
         <button type="button" className={styles.chip} aria-pressed={guess === "right"} disabled={on} onClick={() => setGuess("right")}>Đầu phải là N</button>
@@ -201,13 +262,18 @@ export default function Solenoid() {
         <canvas ref={canvas} aria-label="Ống dây nối với pin, hai la bàn ở hai đầu ống dây." />
       </div>
       <div className={styles.row}>
+        <button type="button" className={`${styles.chip} ${styles.go}`} onClick={sprinkle}>✦ Rắc mạt sắt</button>
+        <button type="button" className={styles.chip} onClick={() => { filings.current = []; }}>Dọn mạt sắt</button>
+        <span className={styles.label}>{magnet ? "Rắc mạt sắt quanh nam châm thẳng, so với hình mạt sắt quanh ống dây." : on ? "Rắc mạt sắt quanh ống dây đang có dòng điện." : "Rắc mạt sắt rồi đóng khoá K: mạt sắt sẽ xếp lại."}</span>
+      </div>
+      <div className={styles.row} hidden={magnet}>
         <button type="button" className={`${styles.chip} ${styles.go}`} onClick={power}>{on ? "Mở khoá K" : "Đóng khoá K"}</button>
         <button type="button" className={styles.chip} onClick={flipBattery}>⇄ Đổi chiều dòng điện</button>
         <button type="button" className={styles.chip} aria-pressed={core} onClick={() => { setCore(!core); setTriedCore(true); if (on) setBestClips((b) => Math.max(b, clipsHeld(turns, current) * (!core ? 3 : 1))); }}>Lõi sắt</button>
         <label className={styles.slider}>Số vòng dây: {turns}<input type="range" min={4} max={16} value={turns} onChange={(event) => { const v = Number(event.target.value); adjust(() => setTurns(v), clipsHeld(v, current) * (core ? 3 : 1)); }} /></label>
         <label className={styles.slider}>Cường độ dòng điện: {current.toFixed(1)} A<input type="range" min={0.5} max={3} step={0.5} value={current} onChange={(event) => { const v = Number(event.target.value); adjust(() => setCurrent(v), clipsHeld(turns, v) * (core ? 3 : 1)); }} /></label>
       </div>
-      <div className={styles.readout}><span><em>Nam châm điện hút được</em> {clips} kẹp giấy</span></div>
+      <div className={styles.readout} hidden={magnet}><span><em>Nam châm điện hút được</em> {clips} kẹp giấy</span></div>
       <div aria-live="polite">
         {result ? <p className={styles.feedback} data-tone={result.right ? "good" : "bad"}>{result.right ? "Đoán đúng! " : "Chưa đúng. "}Đầu {result.north === "left" ? "trái" : "phải"} là cực N: cực N của hai kim la bàn chỉ theo đường sức đi ra từ đầu này.</p> : null}
       </div>
@@ -216,6 +282,7 @@ export default function Solenoid() {
         { text: `Đoán đúng cực N ở cả hai chiều dòng điện (${rightFor.size}/2)`, done: done[0] },
         { text: `Cho nam châm điện hút từ 12 kẹp giấy trở lên (đã được ${bestClips})`, done: done[1] },
         { text: "Thử đặt lõi sắt vào ống dây", done: done[2] },
+        { text: `Rắc mạt sắt quanh ống dây có dòng điện và quanh nam châm thẳng, so sánh hai hình (${filingsFor.size}/2)`, done: done[3] },
       ]} />
       <Conclusion
         ready={done.every(Boolean)}
