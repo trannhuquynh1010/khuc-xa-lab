@@ -95,6 +95,16 @@ export function wireForce(northTop: boolean, currentOut: boolean): "left" | "rig
   return northTop === currentOut ? "right" : "left";
 }
 
+/**
+ * Copper rod lying across two rails between the poles (field vertical).
+ * currentRight: current runs along the rod from left to right as the student sees it.
+ * Returns whether the rod rolls away from the student or toward them.
+ */
+export function rodForce(northTop: boolean, currentRight: boolean): "away" | "toward" {
+  // B down (N on top) and I to the right: F = I × B points into the screen, away from the student.
+  return northTop === currentRight ? "away" : "toward";
+}
+
 // ---------- Part 4: motor ----------
 
 export type MotorMode = "none" | "commutator" | "half";

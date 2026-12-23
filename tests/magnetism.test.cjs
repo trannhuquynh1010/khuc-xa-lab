@@ -39,6 +39,10 @@ test("force on a wire reverses when either the current or the field reverses", (
   assert.equal(m.wireForce(true, false), "left");
   assert.equal(m.wireForce(false, true), "left");
   assert.equal(m.wireForce(false, false), "right");
+  assert.equal(m.rodForce(true, true), "away");
+  assert.equal(m.rodForce(true, false), "toward");
+  assert.equal(m.rodForce(false, true), "toward");
+  assert.equal(m.rodForce(false, false), "away");
 });
 
 function spin(mode, battery = 1, magnet = 1) {
