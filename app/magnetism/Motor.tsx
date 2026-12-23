@@ -57,7 +57,8 @@ export default function Motor() {
     for (let i = 0; i < 4; i++) next = stepMotor(next, mode, battery, magnet, on, (dt * scale) / 4);
     state.current = next;
     if (on) phase.current = (phase.current + dt * 0.8) % 1;
-    setView({ ...next, phase: phase.current });
+    // Re-draw only when something moves, so a still motor costs nothing.
+    if (on || Math.abs(next.omega) > 1e-4 || next.theta !== view.theta) setView({ ...next, phase: phase.current });
     if (!on) { runTime.current = 0; return; }
     runTime.current += dt;
     const rpm = Math.abs((next.omega / (2 * Math.PI)) * 60);
@@ -152,6 +153,9 @@ export default function Motor() {
             <Arrow key={`${y}${d}`} from={P(northLeft ? -114 : 114, y, d)} to={P(northLeft ? 114 : -114, y, d)} color="rgba(214, 40, 40, .45)" width={2} label="" />
           )))}
           <text x={16} y={26} fontSize={12} fontWeight={800} fill="#a32117">Mũi tên đỏ: đường sức từ, đi từ cực N sang cực S</text>
+          {/* Speed and direction live inside the picture: text below it that changes every frame would make the page jump. */}
+          <text x={16} y={46} fontSize={13} fontWeight={900} fill="#171717">Tốc độ: {Math.abs(rpm)} vòng/phút{slow ? " (quay chậm)" : ""}</text>
+          <text x={16} y={64} fontSize={13} fontWeight={900} fill="#171717">Chiều quay: {Math.abs(rpm) < 3 ? "đứng yên / lắc" : rpm > 0 ? "ngược chiều kim đồng hồ" : "cùng chiều kim đồng hồ"}</text>
           {/* Axle, then coil ABCD; the side DA is open where it joins the commutator. */}
           <line x1={P(0, 0, COMM_D - 10)[0]} y1={P(0, 0, COMM_D - 10)[1]} x2={P(0, 0, HALF + 40)[0]} y2={P(0, 0, HALF + 40)[1]} stroke="#555" strokeWidth={3} strokeDasharray="6 5" />
           <polyline points={pts([D, C, B, A])} fill="none" stroke="#b8692e" strokeWidth={7} strokeLinejoin="round" strokeLinecap="round" />
@@ -240,8 +244,6 @@ export default function Motor() {
         ) : !ready ? <p className={styles.feedback}>Chọn đủ 3 câu trả lời rồi đóng khoá K để kiểm tra. (Đóng K khi chưa chọn thì chỉ để xem.)</p> : null}
       </div>
       <div className={styles.readout}>
-        <span><em>Tốc độ</em> {Math.abs(rpm)} vòng/phút{slow ? " (đang quay chậm để dễ quan sát)" : ""}</span>
-        <span><em>Chiều quay</em> {Math.abs(rpm) < 3 ? "đứng yên / lắc" : rpm > 0 ? "ngược chiều kim đồng hồ ↺" : "cùng chiều kim đồng hồ ↻"}</span>
         <span>{modes.find((item) => item.key === mode)?.note}</span>
       </div>
       <Missions items={[

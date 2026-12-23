@@ -11,7 +11,7 @@ type Trial = { id: number; setup: TrainSetup; label: string; moved: boolean };
 
 const slotIds: SlotId[] = ["left", "battery", "right"];
 const slotLabels: Record<SlotId, string> = { left: "Nam châm trái", battery: "Pin", right: "Nam châm phải" };
-const emptySetup: TrainSetup = { left: null, battery: null, right: null, wire: "bare" };
+const emptySetup: TrainSetup = { left: null, battery: null, right: null, wire: "enameled" };
 const missions: { id: MissionId; text: string }[] = [
   { id: "station-b", text: "Cho tàu chạy tới Ga B" },
   { id: "station-a", text: "Cho tàu chạy tới Ga A" },
@@ -27,15 +27,19 @@ const COIL = { left: 70, right: 890, top: 88, bottom: 222, turns: 41 };
 const CENTER = 480;
 const TRAVEL = 248;
 
+/** One continuous helix seen from the side: front halves bulge left, back halves bulge right. */
 function coilPaths() {
   const pitch = (COIL.right - COIL.left) / COIL.turns;
-  const h = COIL.bottom - COIL.top;
+  const mid = (COIL.top + COIL.bottom) / 2;
+  const half = (COIL.bottom - COIL.top) / 2;
+  const rx = pitch * .5;
+  const point = (psi: number) => `${(COIL.left + (pitch * psi) / (2 * Math.PI) - rx * Math.sin(psi)).toFixed(1)} ${(mid + half * Math.cos(psi)).toFixed(1)}`;
+  const halfTurn = (start: number) => Array.from({ length: 13 }, (_, k) => `${k ? "L" : "M"}${point(start + (k / 12) * Math.PI)}`).join("");
   let back = "";
   let front = "";
-  for (let i = 0; i <= COIL.turns; i += 1) {
-    const x = COIL.left + i * pitch;
-    front += `M${x} ${COIL.top}C${x - pitch * .55} ${COIL.top + h * .3} ${x - pitch * .55} ${COIL.top + h * .7} ${x} ${COIL.bottom}`;
-    if (i < COIL.turns) back += `M${x} ${COIL.bottom}C${x + pitch * .2} ${COIL.top + h * .7} ${x + pitch * .8} ${COIL.top + h * .3} ${x + pitch} ${COIL.top}`;
+  for (let i = 0; i < COIL.turns; i += 1) {
+    front += halfTurn(2 * Math.PI * i);
+    back += halfTurn(2 * Math.PI * i + Math.PI);
   }
   return { back, front };
 }
@@ -88,7 +92,7 @@ function explain(result: TrainResult) {
   switch (result.outcome) {
     case "no-battery": return { title: "Chưa có dòng điện", text: "Tàu chưa có pin. Không có dòng điện thì ống dây không thành nam châm." };
     case "open-circuit": return { title: "Mạch bị hở", text: "Pin nhỏ hơn ống dây nên không chạm vào dây đồng. Cần vật gì dẫn điện nối cả hai đầu pin với ống dây?" };
-    case "insulated": return { title: "Không có dòng điện", text: "Lớp men cách điện phủ ngoài dây nên dòng điện không vào được ống dây." };
+    case "insulated": return { title: "Không có dòng điện", text: "Dây đồng có lớp mạ cách điện bên ngoài nên dòng điện từ pin không truyền được vào ống dây. Hãy chọn dây đồng trần." };
     case "balanced": return { title: "Tàu đứng yên", text: "Có dòng điện, nhưng hai lực ngược chiều nhau nên triệt tiêu. Nhìn hai mũi tên đỏ: làm sao để chúng cùng chiều? Nhớ lấy tàu ra ngay, pin đang nóng lên!" };
     case "moves-left": return { title: "Tàu chạy tới Ga A!", text: "Hai lực cùng hướng sang trái: một đầu bị đẩy, một đầu bị hút." };
     case "moves-right": return { title: "Tàu chạy tới Ga B!", text: "Hai lực cùng hướng sang phải: một đầu bị đẩy, một đầu bị hút." };
@@ -307,7 +311,7 @@ export default function MagnetTrainSimulator({ presentation = false }: { present
       <div className={styles.controls}>
         <fieldset className={styles.wire} disabled={running}>
           <legend>Dây của ống</legend>
-          {([["bare", "Đồng trần"], ["enameled", "Đồng tráng men"]] as const).map(([value, label]) => (
+          {([["bare", "Đồng trần"], ["enameled", "Đồng có mạ cách điện"]] as const).map(([value, label]) => (
             <label key={value}><input type="radio" name="train-wire" checked={setup.wire === value} onChange={() => change({ ...setup, wire: value })} /><span>{label}</span></label>
           ))}
         </fieldset>

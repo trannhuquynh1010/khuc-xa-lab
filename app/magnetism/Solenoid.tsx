@@ -13,6 +13,27 @@ const RX = 11;
 
 type Filing = { x: number; y: number; angle: number; rest: number; field: number; strength: number };
 
+/**
+ * One continuous helix seen from the side: psi runs along the wire, starting at the bottom of the left end.
+ * The front half of each turn (sin psi > 0) bulges left and runs upward as psi grows.
+ */
+function helixPoint(psi: number, pitch: number) {
+  return { x: LEFT + (pitch * psi) / (2 * Math.PI) - RX * Math.sin(psi), y: CY + RY * Math.cos(psi) };
+}
+
+function strokeHelix(ctx: CanvasRenderingContext2D, turns: number, front: boolean) {
+  const pitch = (RIGHT - LEFT) / turns;
+  for (let i = 0; i < turns; i++) {
+    const start = 2 * Math.PI * i + (front ? 0 : Math.PI);
+    ctx.beginPath();
+    for (let k = 0; k <= 24; k++) {
+      const p = helixPoint(start + (k / 24) * Math.PI, pitch);
+      if (k) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y);
+    }
+    ctx.stroke();
+  }
+}
+
 /** Places on the table where no iron filings fall: battery, wires, compasses, paper clips. */
 function covered(x: number, y: number, coil: boolean) {
   if (Math.hypot(x - 120, y - CY) < 30 || Math.hypot(x - 520, y - CY) < 30) return true;
@@ -33,6 +54,7 @@ export default function Solenoid() {
   const [bestClips, setBestClips] = useState(0);
   const [triedCore, setTriedCore] = useState(false);
   const [magnet, setMagnet] = useState(false);
+  const [showLines, setShowLines] = useState(true);
   const [filingsFor, setFilingsFor] = useState<Set<string>>(new Set());
   const filings = useRef<Filing[]>([]);
   const phase = useRef(0);
@@ -66,6 +88,7 @@ export default function Solenoid() {
     }
     filings.current = list;
     alignedFor.current = null;
+    setShowLines(false); // filings and drawn lines together are hard to read
     if (active) setFilingsFor((old) => new Set(old).add(magnet ? "magnet" : "coil"));
   }
 
@@ -134,7 +157,7 @@ export default function Solenoid() {
     if (on) phase.current = (phase.current + dt * (0.4 + current * 0.5)) % 1;
     ctx.fillStyle = "#f6f1e7";
     ctx.fillRect(0, 0, W, H);
-    const step = (RIGHT - LEFT) / (turns - 1);
+    const pitch = (RIGHT - LEFT) / turns;
 
     // Iron filings on the table: scattered at random until there is a field, then they line up.
     if (alignedFor.current !== field) align();
@@ -153,7 +176,7 @@ export default function Solenoid() {
       ctx.stroke();
     }
     if (magnet) {
-      for (const line of field.lines) drawLine(ctx, line, "rgba(214, 40, 40, .8)");
+      if (showLines) for (const line of field.lines) drawLine(ctx, line, "rgba(214, 40, 40, .8)");
       drawBar(ctx, (LEFT + RIGHT) / 2, CY, north === "right" ? 0 : Math.PI, RIGHT - LEFT + 20, 70);
       drawCompasses(ctx, dt);
       return;
@@ -166,13 +189,9 @@ export default function Solenoid() {
     }
     ctx.lineWidth = 3;
     ctx.strokeStyle = "#e0b48d";
-    for (let i = 0; i < turns; i++) {
-      ctx.beginPath();
-      ctx.ellipse(LEFT + i * step, CY, RX, RY, 0, -Math.PI / 2, Math.PI / 2);
-      ctx.stroke();
-    }
-    for (const line of field.lines) drawLine(ctx, line, "rgba(214, 40, 40, .8)");
-    if (on) {
+    strokeHelix(ctx, turns, false);
+    if (showLines) for (const line of field.lines) drawLine(ctx, line, "rgba(214, 40, 40, .8)");
+    if (on && showLines) {
       const fromX = north === "left" ? RIGHT : LEFT;
       const toX = north === "left" ? LEFT : RIGHT;
       for (const offset of field.inside) {
@@ -184,20 +203,17 @@ export default function Solenoid() {
         arrowHead(ctx, (fromX + toX) / 2, y, toX > fromX ? 0 : Math.PI);
       }
     }
-    // Front halves, with the current shown moving along them.
-    for (let i = 0; i < turns; i++) {
-      const x = LEFT + i * step;
-      ctx.strokeStyle = on ? "#c8641c" : "#a8693a";
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.ellipse(x, CY, RX, RY, 0, Math.PI / 2, (3 * Math.PI) / 2);
-      ctx.stroke();
-      if (on) {
-        ctx.fillStyle = "#ffd23f";
+    // Front halves of the helix, with the current shown moving along them.
+    ctx.strokeStyle = on ? "#c8641c" : "#a8693a";
+    ctx.lineWidth = 4;
+    strokeHelix(ctx, turns, true);
+    if (on) {
+      ctx.fillStyle = "#ffd23f";
+      for (let i = 0; i < turns; i++) {
         for (let k = 0; k < 3; k++) {
           const t = (phase.current + k / 3) % 1;
-          const angle = frontUp ? Math.PI / 2 + t * Math.PI : (3 * Math.PI) / 2 - t * Math.PI;
-          ctx.beginPath(); ctx.arc(x + RX * Math.cos(angle), CY + RY * Math.sin(angle), 3, 0, Math.PI * 2); ctx.fill();
+          const p = helixPoint(2 * Math.PI * i + (frontUp ? t : 1 - t) * Math.PI, pitch);
+          ctx.beginPath(); ctx.arc(p.x, p.y, 3, 0, Math.PI * 2); ctx.fill();
         }
       }
     }
@@ -263,7 +279,8 @@ export default function Solenoid() {
       </div>
       <div className={styles.row}>
         <button type="button" className={`${styles.chip} ${styles.go}`} onClick={sprinkle}>✦ Rắc mạt sắt</button>
-        <button type="button" className={styles.chip} onClick={() => { filings.current = []; }}>Dọn mạt sắt</button>
+        <button type="button" className={styles.chip} onClick={() => { filings.current = []; setShowLines(true); }}>Dọn mạt sắt</button>
+        <button type="button" className={styles.chip} aria-pressed={showLines} onClick={() => setShowLines(!showLines)}>{showLines ? "Ẩn đường sức từ" : "Hiện đường sức từ"}</button>
         <span className={styles.label}>{magnet ? "Rắc mạt sắt quanh nam châm thẳng, so với hình mạt sắt quanh ống dây." : on ? "Rắc mạt sắt quanh ống dây đang có dòng điện." : "Rắc mạt sắt rồi đóng khoá K: mạt sắt sẽ xếp lại."}</span>
       </div>
       <div className={styles.row} hidden={magnet}>

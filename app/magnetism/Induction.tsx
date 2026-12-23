@@ -15,14 +15,21 @@ const INSET = { x: 80, y: 82 };
 // Fixed places for up to 19 dots: centre, a ring of 6, a ring of 12.
 const DOTS: [number, number][] = [[0, 0], ...Array.from({ length: 6 }, (_, i) => [17 * Math.cos((i * Math.PI) / 3), 17 * Math.sin((i * Math.PI) / 3)] as [number, number]), ...Array.from({ length: 12 }, (_, i) => [34 * Math.cos((i * Math.PI) / 6 + 0.26), 34 * Math.sin((i * Math.PI) / 6 + 0.26)] as [number, number])];
 
-type Action = "in" | "still" | "out" | "fast" | "spin";
+type Action = "in" | "still" | "out" | "fast" | "shake" | "spin";
 const actions: { key: Action; label: string }[] = [
   { key: "in", label: "Đưa nam châm vào cuộn dây" },
   { key: "still", label: "Giữ nam châm đứng yên trong cuộn dây" },
   { key: "out", label: "Kéo nam châm ra" },
   { key: "fast", label: "Đưa vào thật nhanh" },
+  { key: "shake", label: "Đưa vào, kéo ra liên tục" },
   { key: "spin", label: "Quay nam châm trước cuộn dây" },
 ];
+
+// Two LEDs connected in opposite directions: each lets current through one way only.
+// Current < 0 (needle to the left, magnet going in) lights the red one; current > 0 lights the green one.
+const LED_RED = { x: 572, y: 262, on: "#ff3b30", off: "#f3c2bd", glow: "255, 59, 48" };
+const LED_GREEN = { x: 572, y: 322, on: "#2fd158", off: "#bfe8c8", glow: "47, 209, 88" };
+const COIL_TURNS = 6;
 
 type Row = { lines: string; needle: string; bulb: string };
 type Run = { action: Action; t: number; duration: number; from: number; to: number; startLines: number; maxPos: number; maxNeg: number };
@@ -97,17 +104,20 @@ export default function Induction() {
     shown.current = 0;
     const from = m.x;
     const to = action === "in" || action === "fast" ? COIL_X : action === "out" ? START_X : m.x;
-    const duration = action === "fast" ? 0.35 : action === "spin" ? 3 : action === "still" ? 2.2 : 1.6;
+    const duration = action === "fast" ? 0.35 : action === "spin" ? 3 : action === "shake" ? 4.5 : action === "still" ? 2.2 : 1.6;
     run.current = { action, t: 0, duration, from, to, startLines: placedLines().count, maxPos: 0, maxNeg: 0 };
     setBusy(action);
   }
 
   function finish(r: Run, endLines: number) {
     const swing = Math.max(r.maxPos, -r.maxNeg);
-    const needle = swing < 0.08 ? "đứng yên ở số 0" : r.action === "spin" ? "lệch qua lệch lại" : r.maxPos > -r.maxNeg ? "lệch sang phải" : "lệch sang trái";
-    const bulb = swing < 0.08 ? "không sáng" : swing > 1.4 ? "sáng mạnh" : "sáng yếu";
-    const change = r.action === "spin" ? "lúc tăng, lúc giảm" : endLines > r.startLines ? "tăng" : endLines < r.startLines ? "giảm" : "không đổi";
-    const lineText = r.action === "spin" ? change : `${r.startLines} → ${endLines} (${change})`;
+    const both = r.maxPos > 0.08 && -r.maxNeg > 0.08;
+    const needle = swing < 0.08 ? "đứng yên ở số 0" : both ? "lệch qua lệch lại" : r.maxPos > -r.maxNeg ? "lệch sang phải" : "lệch sang trái";
+    const strength = swing > 1.4 ? "sáng mạnh" : "sáng yếu";
+    const bulb = swing < 0.08 ? "không đèn nào sáng" : both ? "đỏ và xanh sáng luân phiên" : `đèn ${r.maxPos > -r.maxNeg ? "xanh" : "đỏ"} ${strength}`;
+    const repeated = r.action === "spin" || r.action === "shake";
+    const change = repeated ? "lúc tăng, lúc giảm" : endLines > r.startLines ? "tăng" : endLines < r.startLines ? "giảm" : "không đổi";
+    const lineText = repeated ? change : `${r.startLines} → ${endLines} (${change})`;
     setRows((old) => ({ ...old, [r.action]: { lines: lineText, needle, bulb } }));
     setBusy(null);
   }
@@ -121,6 +131,7 @@ export default function Induction() {
       r.t += dt;
       const k = Math.min(1, r.t / r.duration);
       if (r.action === "spin") m.angle = k * Math.PI * 6;
+      else if (r.action === "shake") m.x = START_X + ((COIL_X - START_X) * (1 - Math.cos(k * Math.PI * 6))) / 2;
       else if (r.action !== "still") { const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; m.x = r.from + (r.to - r.from) * e; }
     }
     const now = analyticFlux();
@@ -140,10 +151,23 @@ export default function Induction() {
 
     ctx.fillStyle = "#f6f1e7";
     ctx.fillRect(0, 0, W, H);
-    const turns = 7;
+    // The coil: one continuous helix, back halves first (behind the magnet), front halves later.
+    const helix = (front: boolean) => {
+      const pitch = 90 / COIL_TURNS;
+      for (let k = 0; k < COIL_TURNS; k++) {
+        ctx.beginPath();
+        for (let j = 0; j <= 20; j++) {
+          const psi = 2 * Math.PI * k + (front ? 0 : Math.PI) + (j / 20) * Math.PI;
+          const x = COIL_X - 45 + (pitch * psi) / (2 * Math.PI) - 10 * Math.sin(psi);
+          const y = CY + RY * Math.cos(psi);
+          if (j) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+        }
+        ctx.stroke();
+      }
+    };
     ctx.lineWidth = 3;
     ctx.strokeStyle = "#e0b48d";
-    for (let k = 0; k < turns; k++) { ctx.beginPath(); ctx.ellipse(COIL_X - 45 + k * 15, CY, 10, RY, 0, -Math.PI / 2, Math.PI / 2); ctx.stroke(); }
+    helix(false);
     // Field lines: the ones passing through the coil are bold.
     for (const line of placed) {
       ctx.strokeStyle = line.through ? "rgba(214, 40, 40, .95)" : "rgba(214, 40, 40, .2)";
@@ -155,7 +179,7 @@ export default function Induction() {
     drawBar(ctx, m.x, CY, m.angle + (northFacing ? 0 : Math.PI), MAG_LEN, 40);
     ctx.strokeStyle = "#b8692e";
     ctx.lineWidth = 4;
-    for (let k = 0; k < turns; k++) { ctx.beginPath(); ctx.ellipse(COIL_X - 45 + k * 15, CY, 10, RY, 0, Math.PI / 2, (3 * Math.PI) / 2); ctx.stroke(); }
+    helix(true);
     // Inset: the coil seen end-on, one dot for each field line passing through it.
     ctx.fillStyle = "#fff"; ctx.strokeStyle = "#b8692e"; ctx.lineWidth = 5;
     ctx.beginPath(); ctx.arc(INSET.x, INSET.y, 50, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
@@ -168,7 +192,13 @@ export default function Induction() {
 
     ctx.strokeStyle = "#555"; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(COIL_X - 45, CY + RY); ctx.lineTo(COIL_X - 45, 300); ctx.lineTo(330, 300);
-    ctx.moveTo(COIL_X + 45, CY + RY); ctx.lineTo(COIL_X + 45, 300); ctx.lineTo(548, 300); ctx.stroke();
+    // Coil → node → two LED branches → node → back under everything to the galvanometer.
+    ctx.moveTo(COIL_X + 45, CY + RY); ctx.lineTo(COIL_X + 45, 292); ctx.lineTo(530, 292);
+    ctx.moveTo(530, LED_RED.y); ctx.lineTo(530, LED_GREEN.y);
+    ctx.moveTo(614, LED_RED.y); ctx.lineTo(614, LED_GREEN.y);
+    for (const led of [LED_RED, LED_GREEN]) { ctx.moveTo(530, led.y); ctx.lineTo(614, led.y); }
+    ctx.moveTo(614, 292); ctx.lineTo(630, 292); ctx.lineTo(630, 352); ctx.lineTo(210, 352); ctx.lineTo(210, 304);
+    ctx.stroke();
 
     // Galvanometer.
     ctx.fillStyle = "#fff"; ctx.strokeStyle = "#171717"; ctx.lineWidth = 2;
@@ -179,15 +209,29 @@ export default function Induction() {
     ctx.strokeStyle = "#c42d21"; ctx.lineWidth = 3.5;
     ctx.beginPath(); ctx.moveTo(270, 302); ctx.lineTo(270 + Math.sin(needle) * 52, 302 - Math.cos(needle) * 52); ctx.stroke();
 
-    // Bulb.
+    // Two LEDs, connected in opposite directions.
     const glow = Math.min(1, Math.abs(i) / 1.8);
-    ctx.fillStyle = `rgba(255, 214, 64, ${glow * 0.55})`;
-    ctx.beginPath(); ctx.arc(570, 290, 20 + glow * 30, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = glow > 0.05 ? `rgb(255, ${230 - glow * 40}, ${120 - glow * 100})` : "#eee";
-    ctx.strokeStyle = "#171717";
-    ctx.beginPath(); ctx.arc(570, 290, 19, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = "#888"; ctx.fillRect(561, 308, 18, 12);
-    ctx.fillStyle = "#555"; ctx.font = "800 12px system-ui, sans-serif"; ctx.fillText("bóng đèn", 570, 340);
+    for (const led of [LED_RED, LED_GREEN]) {
+      const lit = (led === LED_RED ? i < -0.08 : i > 0.08) ? glow : 0;
+      const pointsRight = led === LED_RED;
+      // Diode symbol: the triangle points the way current can pass.
+      const dx = 548;
+      ctx.fillStyle = "#171717"; ctx.strokeStyle = "#171717"; ctx.lineWidth = 2;
+      ctx.beginPath();
+      if (pointsRight) { ctx.moveTo(dx - 7, led.y - 8); ctx.lineTo(dx + 7, led.y); ctx.lineTo(dx - 7, led.y + 8); }
+      else { ctx.moveTo(dx + 7, led.y - 8); ctx.lineTo(dx - 7, led.y); ctx.lineTo(dx + 7, led.y + 8); }
+      ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(pointsRight ? dx + 8 : dx - 8, led.y - 8); ctx.lineTo(pointsRight ? dx + 8 : dx - 8, led.y + 8); ctx.stroke();
+      // The LED itself: a coloured dome that glows.
+      if (lit > 0) {
+        ctx.fillStyle = `rgba(${led.glow}, ${lit * 0.45})`;
+        ctx.beginPath(); ctx.arc(led.x + 16, led.y, 16 + lit * 18, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = lit > 0 ? led.on : led.off; ctx.strokeStyle = "#171717"; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(led.x + 16, led.y, 13, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#555"; ctx.font = "800 11px system-ui, sans-serif"; ctx.textAlign = "center";
+      ctx.fillText(led === LED_RED ? "LED đỏ" : "LED xanh", led.x + 16, led === LED_RED ? led.y - 18 : led.y + 26);
+    }
   });
 
   const trendText = reading.trend > 0 ? "đang TĂNG ↑" : reading.trend < 0 ? "đang GIẢM ↓" : "không đổi";
@@ -202,14 +246,14 @@ export default function Induction() {
         ))}
         <button type="button" className={styles.chip} disabled={Boolean(busy)} onClick={() => { setNorthFacing(!northFacing); flux.current = null; }}>⇄ Quay đầu nam châm</button>
       </div>
-      <div className={styles.readout} aria-live="polite">
-        <span style={{ fontSize: "1rem" }}><em>Số đường sức xuyên qua cuộn dây:</em> {reading.lines} · {trendText}</span>
-        <span style={{ fontSize: "1rem", background: hasCurrent ? "#e2f6d8" : "#fff" }}>{hasCurrent ? "Có dòng điện cảm ứng" : "Không có dòng điện"}</span>
+      <div className={`${styles.readout} ${styles.steady}`}>
+        <span style={{ fontSize: "1rem", minWidth: "min(25em, 100%)" }}><em>Số đường sức xuyên qua cuộn dây:</em> {reading.lines} · {trendText}</span>
+        <span style={{ fontSize: "1rem", minWidth: "min(19em, 100%)", background: hasCurrent ? "#e2f6d8" : "#fff" }}>{hasCurrent ? `Có dòng điện cảm ứng · đèn ${reading.current < 0 ? "đỏ" : "xanh"} sáng` : "Không có dòng điện"}</span>
       </div>
       <div className={styles.stage}>
         <canvas
           ref={canvas}
-          aria-label="Nam châm, cuộn dây nối với điện kế và bóng đèn. Đường sức xuyên qua cuộn dây được tô đậm."
+          aria-label="Nam châm, cuộn dây nối với điện kế và hai đèn LED đỏ, xanh mắc ngược chiều nhau. Đường sức xuyên qua cuộn dây được tô đậm."
           onPointerDown={(event) => {
             if (busy) return;
             const p = toStage(event.currentTarget, event);
@@ -228,10 +272,10 @@ export default function Induction() {
           onPointerUp={() => { magnet.current.dragging = false; }}
         />
       </div>
-      <p className={styles.label}>Bấm lần lượt 5 thí nghiệm, quan sát số đường sức nét đậm, kim điện kế và bóng đèn. Em cũng có thể tự kéo nam châm bằng tay.</p>
+      <p className={styles.label}>Bấm lần lượt 6 thí nghiệm, quan sát số đường sức nét đậm, kim điện kế và hai đèn LED. Hai đèn LED mắc ngược chiều nhau: mỗi đèn chỉ sáng khi dòng điện chạy qua nó theo một chiều. Em cũng có thể tự kéo nam châm bằng tay.</p>
       <div className="rs-table-wrap">
         <table className="rs-table">
-          <thead><tr><th>Thí nghiệm</th><th>Số đường sức qua cuộn dây</th><th>Kim điện kế</th><th>Bóng đèn</th></tr></thead>
+          <thead><tr><th>Thí nghiệm</th><th>Số đường sức qua cuộn dây</th><th>Kim điện kế</th><th>Đèn LED</th></tr></thead>
           <tbody>
             {actions.map((action, index) => {
               const row = rows[action.key];
@@ -245,8 +289,15 @@ export default function Induction() {
         ready={done.every(Boolean)}
         question="Nhìn bảng kết quả: khi nào trong cuộn dây có dòng điện cảm ứng?"
         options={["Khi số đường sức từ xuyên qua cuộn dây thay đổi (tăng hoặc giảm)", "Khi nam châm nằm trong cuộn dây", "Bất cứ khi nào có nam châm ở gần cuộn dây"]}
-        right="Số đường sức tăng thì kim lệch một phía, giảm thì kim lệch phía ngược lại; thay đổi càng nhanh thì đèn càng sáng. Nam châm đứng yên trong cuộn dây thì số đường sức không đổi nên không có dòng điện. Máy phát điện quay nam châm (hoặc cuộn dây) để số đường sức thay đổi liên tục."
+        right="Số đường sức tăng thì kim lệch một phía, giảm thì kim lệch phía ngược lại; thay đổi càng nhanh thì đèn LED càng sáng. Nam châm đứng yên trong cuộn dây thì số đường sức không đổi nên không có dòng điện. Máy phát điện quay nam châm (hoặc cuộn dây) để số đường sức thay đổi liên tục."
         wrong="Xem hàng 2 của bảng: nam châm nằm ngay trong cuộn dây, kim điện kế chỉ bao nhiêu? Số đường sức lúc đó có thay đổi không?"
+      />
+      <Conclusion
+        ready={Boolean(rows.in && rows.out && rows.shake)}
+        question="Đưa nam châm vào thì đèn đỏ sáng, kéo ra thì đèn xanh sáng. Đưa vào, kéo ra liên tục thì hai đèn sáng luân phiên. Điều đó cho biết gì?"
+        options={["Dòng điện cảm ứng liên tục đổi chiều: đó là dòng điện xoay chiều", "Có hai dòng điện chạy cùng lúc trong cuộn dây", "Dòng điện chỉ chạy theo một chiều, đèn tắt bật do hỏng"]}
+        right="Số đường sức tăng thì dòng điện chạy một chiều (đèn đỏ), giảm thì chạy chiều ngược lại (đèn xanh). Số đường sức cứ tăng rồi giảm liên tục thì dòng điện cảm ứng cứ đổi chiều liên tục: đó là dòng điện xoay chiều. Máy phát điện ở nhà máy tạo ra dòng điện xoay chiều theo cách này."
+        wrong="Xem cột “Đèn LED” ở hàng 1 và hàng 3: mỗi lúc đèn nào sáng? Mỗi đèn LED chỉ sáng khi dòng điện chạy qua nó theo một chiều."
       />
     </div>
   );

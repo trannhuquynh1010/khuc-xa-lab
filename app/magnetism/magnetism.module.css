@@ -52,6 +52,7 @@
 
 .readout { display: flex; flex-wrap: wrap; gap: 8px; }
 .readout span { padding: 6px 11px; border-radius: 10px; background: #fff; font-size: .8rem; font-weight: 800; }
+.steady span { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .readout em { font-style: normal; color: var(--muted); font-weight: 700; }
 
 .teacherList { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
