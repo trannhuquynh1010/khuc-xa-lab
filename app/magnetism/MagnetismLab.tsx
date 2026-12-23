@@ -48,7 +48,7 @@ export default function MagnetismLab({ presentation = false }: { presentation?: 
           <section key={part.key} id={part.key} className={styles.part} aria-labelledby={`${part.key}-title`}>
             <header className={styles.partHead}>
               <span className={styles.partNum} aria-hidden="true">{index + 1}</span>
-              <div><p>{part.period}</p><h2 id={`${part.key}-title`}>{part.title}</h2><span>{part.goal}</span></div>
+              <div><h2 id={`${part.key}-title`}>{part.title}</h2><span>{part.goal}</span></div>
             </header>
             {!open && !presentation ? <p className={styles.closedNote}>Phần này đang đóng: học sinh chưa thấy. Mở ở trang giáo viên.</p> : null}
             <View />

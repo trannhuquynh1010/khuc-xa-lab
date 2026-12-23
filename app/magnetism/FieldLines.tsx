@@ -71,7 +71,7 @@ export default function FieldLines() {
 
   const current = useMemo(() => {
     const value = scene(layout);
-    const lines = fieldLines(value.poles, { w: W, h: H }, value.u ? 5 : 4)
+    const lines = fieldLines(value.poles, { w: W, h: H }, value.u ? 5 : 4, true)
       .filter((line) => line.length > 4 && !insideBody(layout, value.bars, line[Math.floor(line.length / 2)].x, line[Math.floor(line.length / 2)].y));
     return { ...value, lines };
   }, [layout]);

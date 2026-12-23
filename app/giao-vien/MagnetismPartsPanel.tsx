@@ -22,7 +22,7 @@ export default async function MagnetismPartsPanel() {
           const isOpen = open.includes(part.key);
           return (
             <li key={part.key}>
-              <span><b>{index + 1}</b><span>{part.title}<small>{part.period}</small></span></span>
+              <span><b>{index + 1}</b><span>{part.title}</span></span>
               <div><span className={isOpen ? "tl-open" : "tl-muted"}>{isOpen ? "● Đang mở" : "○ Đang đóng"}</span><LessonToggle keys={[part.key]} open={isOpen} /></div>
             </li>
           );

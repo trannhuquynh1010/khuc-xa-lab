@@ -60,13 +60,27 @@ export function traceLine(poles: Pole[], x: number, y: number, box: { w: number;
   return points;
 }
 
-/** Field lines leaving every north pole, evenly spread around it. */
-export function fieldLines(poles: Pole[], box: { w: number; h: number }, perPole = 6): Vec[][] {
+/**
+ * Field lines leaving every north pole, evenly spread around it.
+ * With fromSouth, also the lines arriving at each south pole from outside the box
+ * (lines that leave the picture on the N side and would otherwise never reach S).
+ */
+export function fieldLines(poles: Pole[], box: { w: number; h: number }, perPole = 6, fromSouth = false): Vec[][] {
   const lines: Vec[][] = [];
   for (const pole of poles.filter((item) => item.q > 0)) {
     for (let i = 0; i < perPole; i++) {
       const angle = ((i + 0.5) / perPole) * Math.PI * 2;
       lines.push(traceLine(poles, pole.x + Math.cos(angle) * 6, pole.y + Math.sin(angle) * 6, box, 1));
+    }
+  }
+  if (!fromSouth) return lines;
+  for (const pole of poles.filter((item) => item.q < 0)) {
+    for (let i = 0; i < perPole; i++) {
+      const angle = ((i + 0.5) / perPole) * Math.PI * 2;
+      const back = traceLine(poles, pole.x + Math.cos(angle) * 6, pole.y + Math.sin(angle) * 6, box, -1);
+      const end = back[back.length - 1];
+      const outside = end.x < 0 || end.y < 0 || end.x > box.w || end.y > box.h;
+      if (outside) lines.push(back.reverse());
     }
   }
   return lines;
