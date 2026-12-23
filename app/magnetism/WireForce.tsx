@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { rodForce } from "@/lib/magnetism";
 import styles from "./magnetism.module.css";
-import { Arrow, Box, makeProject, pts } from "./oblique";
+import { Arrow, Box, makeProject, pts, type Pt } from "./oblique";
 import { Conclusion, Missions, NORTH, SOUTH, useFrame } from "./shared";
 
 // Oblique 3-D drawing: x to the right, y up, d = depth away from the student (drawn up and to the right).
@@ -19,6 +19,73 @@ const ROD_LIMIT = 140;
 
 type Setup = { northTop: boolean; currentRight: boolean };
 
+// ---------- The left hand, drawn lying flat just above the rod ----------
+// Local coordinates on the hand: u along the fingers (from the wrist), v toward the thumb.
+const HAND_Y = 34;
+type UV = [number, number];
+
+function capsule(u0: number, v0: number, u1: number, v1: number, w: number): UV[] {
+  const a = Math.atan2(v1 - v0, u1 - u0);
+  const nu = -Math.sin(a) * w;
+  const nv = Math.cos(a) * w;
+  const tip = Array.from({ length: 7 }, (_, i) => {
+    const t = a - Math.PI / 2 + (i * Math.PI) / 6;
+    return [u1 + Math.cos(t) * w, v1 + Math.sin(t) * w] as UV;
+  });
+  return [[u0 - nu, v0 - nv], ...tip, [u0 + nu, v0 + nv]];
+}
+
+function rounded(u0: number, u1: number, v0: number, v1: number, r: number): UV[] {
+  const out: UV[] = [];
+  const corners: [number, number, number][] = [[u1 - r, v0 + r, -Math.PI / 2], [u1 - r, v1 - r, 0], [u0 + r, v1 - r, Math.PI / 2], [u0 + r, v0 + r, Math.PI]];
+  for (const [cu, cv, start] of corners) for (let i = 0; i <= 4; i++) out.push([cu + Math.cos(start + (i * Math.PI) / 8) * r, cv + Math.sin(start + (i * Math.PI) / 8) * r]);
+  return out;
+}
+
+const FINGERS: [number, number][] = [[15, 50], [5, 56], [-5, 53], [-15, 44]]; // [v, tip u]: index finger next to the thumb
+
+/**
+ * A left hand for the left-hand rule. Palm faces where the field lines come from,
+ * fingers run along the current, the thumb along the force.
+ */
+function LeftHand({ rod, along, force, palmUp, thumb }: { rod: number; along: number; force: number; palmUp: boolean; thumb: boolean }) {
+  const map = ([u, v]: UV): Pt => P(along * (1.25 * u + 30), HAND_Y, rod + force * 1.25 * v);
+  const poly = (list: UV[]) => pts(list.map(map));
+  const skin = palmUp ? "#f7cfa6" : "#e3a878";
+  const line = { stroke: "#8a4f24", strokeWidth: 1.6, strokeLinejoin: "round" as const };
+  const thumbEnd = thumb ? 78 : 34;
+  const tip = map([-24, thumbEnd + 16]);
+  return (
+    <g>
+      <polygon points={poly(rounded(-110, -46, -17, 17, 4))} fill="#7a5ea8" {...line} />
+      <polygon points={poly(capsule(-24, 16, -24, thumbEnd, 9))} fill={skin} {...line} />
+      {FINGERS.map(([v, end]) => <polygon key={v} points={poly(capsule(0, v, end, v, 5.2))} fill={skin} {...line} />)}
+      <polygon points={poly(rounded(-50, 6, -22, 23, 9))} fill={skin} {...line} />
+      {palmUp ? <polyline points={poly([[-40, 10], [-20, 4], [0, 8]])} fill="none" stroke="#c98a5c" strokeWidth={1.4} /> : null}
+      {thumb ? null : <text x={tip[0]} y={tip[1] + 6} textAnchor="middle" fontSize={20} fontWeight={900} fill="#171717" stroke="#fff" strokeWidth={4} paintOrder="stroke">?</text>}
+    </g>
+  );
+}
+
+/** Small arrowheads moving along the circuit, pointing the way the current flows. */
+function currentArrows(path: Pt[], phase: number) {
+  const lengths = path.slice(1).map((p, i) => Math.hypot(p[0] - path[i][0], p[1] - path[i][1]));
+  const total = lengths.reduce((a, b) => a + b, 0);
+  const count = Math.max(1, Math.round(total / 30));
+  return Array.from({ length: count }, (_, k) => {
+    let s = ((phase + k / count) % 1) * total;
+    let i = 0;
+    while (i < lengths.length - 1 && s > lengths[i]) { s -= lengths[i]; i++; }
+    const t = lengths[i] ? s / lengths[i] : 0;
+    const x = path[i][0] + (path[i + 1][0] - path[i][0]) * t;
+    const y = path[i][1] + (path[i + 1][1] - path[i][1]) * t;
+    const a = Math.atan2(path[i + 1][1] - path[i][1], path[i + 1][0] - path[i][0]);
+    const c = Math.cos(a);
+    const sn = Math.sin(a);
+    return pts([[x + c * 8, y + sn * 8], [x - c * 5 - sn * 6, y - sn * 5 + c * 6], [x - c * 2, y - sn * 2], [x - c * 5 + sn * 6, y - sn * 5 - c * 6]]);
+  });
+}
+
 export default function WireForce() {
   const [setup, setSetup] = useState<Setup>({ northTop: true, currentRight: true });
   const [closed, setClosed] = useState(false);
@@ -29,6 +96,7 @@ export default function WireForce() {
   const [cases, setCases] = useState<Set<string>>(new Set());
   const [faster, setFaster] = useState(false);
   const [view, setView] = useState({ rod: 0, phase: 0 });
+  const [hand, setHand] = useState(false);
   const motion = useRef({ rod: 0, v: 0, phase: 0 });
   const stage = useRef<HTMLDivElement | null>(null);
 
@@ -48,6 +116,7 @@ export default function WireForce() {
   });
 
   function reset(next?: Setup) {
+    setHand(false);
     motion.current = { rod: 0, v: 0, phase: 0 };
     setView({ rod: 0, phase: 0 });
     setClosed(false);
@@ -81,19 +150,12 @@ export default function WireForce() {
   const fieldDown = setup.northTop;
   const rodMid = P(0, 6, rod);
 
-  // Moving dots: + terminal → near end of one rail → rod → other rail → – terminal.
-  const path: (readonly [number, number])[] = leftPlus
-    ? [P(-RAIL_X, 0, RAIL_NEAR), P(-RAIL_X, 0, rod), P(RAIL_X, 0, rod), P(RAIL_X, 0, RAIL_NEAR)]
-    : [P(RAIL_X, 0, RAIL_NEAR), P(RAIL_X, 0, rod), P(-RAIL_X, 0, rod), P(-RAIL_X, 0, RAIL_NEAR)];
-  const lengths = path.slice(1).map((p, i) => Math.hypot(p[0] - path[i][0], p[1] - path[i][1]));
-  const total = lengths.reduce((a, b) => a + b, 0);
-  const dots = closed ? Array.from({ length: 12 }, (_, k) => {
-    let s = ((view.phase + k / 12) % 1) * total;
-    let i = 0;
-    while (i < lengths.length - 1 && s > lengths[i]) { s -= lengths[i]; i++; }
-    const t = lengths[i] ? s / lengths[i] : 0;
-    return [path[i][0] + (path[i + 1][0] - path[i][0]) * t, path[i][1] + (path[i + 1][1] - path[i][1]) * t] as const;
-  }) : [];
+  // Current: + terminal → wire → near end of one rail → rod → other rail → wire → K → – terminal.
+  const nearL = P(-RAIL_X, 0, RAIL_NEAR);
+  const nearR = P(RAIL_X, 0, RAIL_NEAR);
+  const loop: Pt[] = [[160, 362], [nearL[0], 362], nearL, P(-RAIL_X, 0, rod), P(RAIL_X, 0, rod), nearR, [nearR[0], 362], [230, 362]];
+  const arrows = closed ? currentArrows(leftPlus ? loop : [...loop].reverse(), view.phase) : [];
+  const showHand = hand || closed || verdict !== null;
 
   // Three arrows of the left-hand rule, drawn in the same directions as in the scene.
   const ax = (x: number, y: number, d: number) => { const [px, py] = P(x, y, d); return [px - CX + 535, py - CY + 92] as const; };
@@ -134,14 +196,20 @@ export default function WireForce() {
           {/* The copper rod. */}
           <line x1={P(-ROD_HALF, 6, rod)[0]} y1={P(-ROD_HALF, 6, rod)[1]} x2={P(ROD_HALF, 6, rod)[0]} y2={P(ROD_HALF, 6, rod)[1]} stroke="#b8692e" strokeWidth={11} strokeLinecap="round" />
           <line x1={P(-ROD_HALF, 8, rod)[0]} y1={P(-ROD_HALF, 8, rod)[1] - 2} x2={P(ROD_HALF, 8, rod)[0]} y2={P(ROD_HALF, 8, rod)[1] - 2} stroke="#f3c08b" strokeWidth={3} strokeLinecap="round" />
-          {dots.map(([x, y], k) => <circle key={k} cx={x} cy={y} r={3.5} fill="#ffd23f" stroke="#8a5a00" strokeWidth={1} />)}
+          {arrows.map((points, k) => <polygon key={k} points={points} fill="#e07b00" stroke="#fff" strokeWidth={1.2} strokeLinejoin="round" />)}
           {/* Upper pole last so it sits in front of the field lines. */}
           <Box P={P} x0={-165} x1={95} y0={60} y1={84} d0={-55} d1={55} fill={topColor} label={setup.northTop ? "N" : "S"} />
-          {closed ? (
-            <>
-              <Arrow from={P(setup.currentRight ? -70 : 70, -16, rod)} to={P(setup.currentRight ? 70 : -70, -16, rod)} color="#c77700" label="I" />
-              <Arrow from={rodMid} to={P(0, 6, rod + sign * 95)} color="#171717" width={6} label="F" />
-            </>
+          {closed ? <Arrow from={P(setup.currentRight ? -70 : 70, -16, rod)} to={P(setup.currentRight ? 70 : -70, -16, rod)} color="#c77700" label="I" /> : null}
+          {showHand ? <LeftHand rod={rod} along={setup.currentRight ? 1 : -1} force={sign} palmUp={fieldDown} thumb={closed || verdict !== null} /> : null}
+          {closed ? <Arrow from={rodMid} to={P(0, 6, rod + sign * 95)} color="#171717" width={6} label="F" /> : null}
+          {showHand ? (
+            <g fontSize={12} fontWeight={800}>
+              <text x={14} y={46} fontSize={13} fontWeight={900} fill="#8a4f24">✋ Bàn tay trái đặt trên thanh đồng</text>
+              <text x={14} y={64} fill="#d62828">• Lòng bàn tay {fieldDown ? "ngửa lên" : "úp xuống"}:</text>
+              <text x={24} y={78} fill="#d62828">đường sức đi vào lòng bàn tay</text>
+              <text x={14} y={95} fill="#c77700">• 4 ngón tay: theo chiều I</text>
+              <text x={14} y={112} fill="#171717">• Ngón cái choãi ra: {closed || verdict !== null ? "chiều F" : "chiều F = ?"}</text>
+            </g>
           ) : null}
           {/* Left-hand rule card, same directions as the scene. */}
           <g>
@@ -154,7 +222,7 @@ export default function WireForce() {
             <text x={462} y={176} fontSize={10} fontWeight={700} fill="#6c6a65">I (dòng điện): theo 4 ngón tay</text>
             <text x={462} y={192} fontSize={10} fontWeight={700} fill="#6c6a65">F (lực từ): ngón tay cái</text>
           </g>
-          <text x={150} y={22} fontSize={12} fontWeight={800} fill="#6c6a65">↗ phía xa em</text>
+          <text x={300} y={22} fontSize={12} fontWeight={800} fill="#6c6a65">↗ phía xa em</text>
           <text x={14} y={330} fontSize={12} fontWeight={800} fill="#6c6a65">↙ phía em</text>
         </svg>
       </div>
@@ -162,6 +230,7 @@ export default function WireForce() {
         <span className={styles.label}>Trước khi đóng K, em đoán thanh đồng sẽ:</span>
         <button type="button" className={styles.chip} disabled={closed || verdict !== null} aria-pressed={guess === "away"} onClick={() => setGuess("away")}>↗ Lăn ra xa</button>
         <button type="button" className={styles.chip} disabled={closed || verdict !== null} aria-pressed={guess === "toward"} onClick={() => setGuess("toward")}>↙ Lăn lại gần em</button>
+        <button type="button" className={styles.chip} aria-pressed={showHand} disabled={closed || verdict !== null} onClick={() => setHand(!hand)}>✋ Đặt bàn tay trái lên dây</button>
         <button type="button" className={`${styles.chip} ${styles.go}`} onClick={close}>{closed ? "Mở khoá K" : "Đóng khoá K"}</button>
         <button type="button" className={styles.chip} onClick={() => reset()}>Đặt lại thanh</button>
         <span className={styles.readout}><span><em>Đoán đúng</em> {score.right}/{score.total}</span></span>
