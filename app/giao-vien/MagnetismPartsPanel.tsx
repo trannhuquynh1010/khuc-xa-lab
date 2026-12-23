@@ -11,11 +11,11 @@ export default async function MagnetismPartsPanel() {
     <section className="class-progress-panel">
       <div className="class-progress-header">
         <div><p className="eyebrow">GIÁO VIÊN DẪN DẮT</p><h2>Mở lần lượt từng phần</h2><p>Học sinh chỉ thấy phần đang mở; trang của các em tự cập nhật sau vài giây. Mở phần tiếp theo khi cả lớp đã làm xong nhiệm vụ và câu “Rút ra” của phần trước.</p></div>
-        <span className="mastery-chip">{count}/6 phần đang mở</span>
+        <span className="mastery-chip">{count}/{magnetismParts.length} phần đang mở</span>
       </div>
       <div className="tl-bulk">
-        <LessonToggle keys={magnetismPartKeys} open={false} label="Mở cả 6 phần" />
-        <LessonToggle keys={magnetismPartKeys} open label="Đóng cả 6 phần" />
+        <LessonToggle keys={magnetismPartKeys} open={false} label="Mở tất cả các phần" />
+        <LessonToggle keys={magnetismPartKeys} open label="Đóng tất cả các phần" />
       </div>
       <ol className={styles.teacherList}>
         {magnetismParts.map((part, index) => {

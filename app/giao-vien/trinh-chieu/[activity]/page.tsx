@@ -50,7 +50,7 @@ export default async function PresentationPage({ params, searchParams }: { param
     groupLabel = "Giáo viên dẫn dắt · 4 chặng";
     latestResult = <DragonflyBalanceExplorer presentation />;
   } else if (activity === "magnetism-lab") {
-    groupLabel = "Từ trường trực quan · 6 mô phỏng";
+    groupLabel = "Chương Từ trường · 7 mô phỏng";
     latestResult = <MagnetismLab presentation />;
   } else if (activity === "magnet-train") {
     groupLabel = "Lắp pin và nam châm, cho tàu chạy";

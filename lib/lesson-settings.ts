@@ -5,7 +5,7 @@ import { lessons } from "@/lib/lessons";
 import { defaultClosedKeys, magnetismPartKeys } from "@/lib/magnetism-parts";
 
 // Open/closed switch for the Công nghệ lessons (physics keeps activity_settings).
-// Also the parts of the physics lesson "Từ trường trực quan".
+// Also the parts of the physics lesson "Chương Từ trường".
 // A key with no row takes its default: lessons open (so they stay visible), later magnetism parts closed.
 
 export const switchableLessonKeys = [...lessons.filter((lesson) => lesson.subject !== "ly9").map((lesson) => lesson.key), ...magnetismPartKeys];

@@ -86,9 +86,9 @@ export const activityDefinitions = [
   {
     key: "magnetism-lab",
     symbol: "⇋",
-    shortLabel: "Từ trường trực quan",
-    label: "Từ trường trực quan · 6 mô phỏng",
-    description: "Từ trường, ống dây, lực từ, động cơ, cảm ứng điện từ, nam châm rơi trong ống nhôm.",
+    shortLabel: "Chương Từ trường",
+    label: "Chương Từ trường",
+    description: "7 mô phỏng: từ trường, ống dây, tàu điện từ, lực từ, động cơ điện một chiều, cảm ứng điện từ, nam châm rơi trong ống nhôm.",
   },
   {
     key: "hk1-review",

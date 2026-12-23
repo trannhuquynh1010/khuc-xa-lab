@@ -3,13 +3,13 @@
 import { useRef, useState } from "react";
 import { rodForce } from "@/lib/magnetism";
 import styles from "./magnetism.module.css";
+import { Arrow, Box, makeProject, pts } from "./oblique";
 import { Conclusion, Missions, NORTH, SOUTH, useFrame } from "./shared";
 
 // Oblique 3-D drawing: x to the right, y up, d = depth away from the student (drawn up and to the right).
 const CX = 290;
 const CY = 225;
-const P = (x: number, y: number, d: number) => [CX + x + 0.55 * d, CY - y - 0.38 * d] as const;
-const pts = (list: (readonly [number, number])[]) => list.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+const P = makeProject(CX, CY);
 
 const RAIL_X = 120;
 const RAIL_NEAR = -150;
@@ -18,36 +18,6 @@ const ROD_HALF = 128;
 const ROD_LIMIT = 140;
 
 type Setup = { northTop: boolean; currentRight: boolean };
-
-/** A box (pole piece or yoke) drawn with its top, front and right faces. */
-function Box({ x0, x1, y0, y1, d0, d1, fill, label }: { x0: number; x1: number; y0: number; y1: number; d0: number; d1: number; fill: string; label?: string }) {
-  const top = [P(x0, y1, d0), P(x1, y1, d0), P(x1, y1, d1), P(x0, y1, d1)];
-  const front = [P(x0, y0, d0), P(x1, y0, d0), P(x1, y1, d0), P(x0, y1, d0)];
-  const side = [P(x1, y0, d0), P(x1, y0, d1), P(x1, y1, d1), P(x1, y1, d0)];
-  const [lx, ly] = P((x0 + x1) / 2, (y0 + y1) / 2, d0);
-  return (
-    <g stroke="#171717" strokeWidth={1.5} strokeLinejoin="round">
-      <polygon points={pts(top)} fill={fill} />
-      <polygon points={pts(side)} fill={fill} style={{ filter: "brightness(.75)" }} />
-      <polygon points={pts(front)} fill={fill} style={{ filter: "brightness(.9)" }} />
-      {label ? <text x={lx} y={ly + 7} textAnchor="middle" fill="#fff" stroke="none" fontSize={20} fontWeight={900}>{label}</text> : null}
-    </g>
-  );
-}
-
-function Arrow({ from, to, color, width = 5, label, labelAt }: { from: readonly [number, number]; to: readonly [number, number]; color: string; width?: number; label: string; labelAt?: readonly [number, number] }) {
-  const angle = Math.atan2(to[1] - from[1], to[0] - from[0]);
-  const head = 13;
-  const base = [to[0] - Math.cos(angle) * head, to[1] - Math.sin(angle) * head];
-  const at = labelAt ?? [to[0] + Math.cos(angle) * 14, to[1] + Math.sin(angle) * 14];
-  return (
-    <g>
-      <line x1={from[0]} y1={from[1]} x2={base[0]} y2={base[1]} stroke={color} strokeWidth={width} strokeLinecap="round" />
-      <polygon points={pts([to, [base[0] + Math.cos(angle + Math.PI / 2) * 7, base[1] + Math.sin(angle + Math.PI / 2) * 7], [base[0] - Math.cos(angle + Math.PI / 2) * 7, base[1] - Math.sin(angle + Math.PI / 2) * 7]])} fill={color} />
-      <text x={at[0]} y={at[1] + 5} textAnchor="middle" fontSize={15} fontWeight={900} fill={color} stroke="#fff" strokeWidth={3} paintOrder="stroke">{label}</text>
-    </g>
-  );
-}
 
 export default function WireForce() {
   const [setup, setSetup] = useState<Setup>({ northTop: true, currentRight: true });
@@ -142,8 +112,8 @@ export default function WireForce() {
         <svg viewBox="0 0 640 380" role="img" aria-label={`Thanh đồng đặt trên hai thanh ray, nằm giữa hai cực nam châm chữ U, cực ${setup.northTop ? "N" : "S"} ở trên. Dòng điện trong thanh chạy từ ${setup.currentRight ? "trái sang phải" : "phải sang trái"}.`}>
           <rect width={640} height={380} fill="#f6f1e7" />
           {/* U magnet lying on its side: the yoke is on the left, outside the rails, so the rod can roll both ways. */}
-          <Box x0={-165} x1={-138} y0={-84} y1={84} d0={-55} d1={55} fill="#9aa3ad" />
-          <Box x0={-165} x1={95} y0={-84} y1={-60} d0={-55} d1={55} fill={bottomColor} label={setup.northTop ? "S" : "N"} />
+          <Box P={P} x0={-165} x1={-138} y0={-84} y1={84} d0={-55} d1={55} fill="#9aa3ad" />
+          <Box P={P} x0={-165} x1={95} y0={-84} y1={-60} d0={-55} d1={55} fill={bottomColor} label={setup.northTop ? "S" : "N"} />
           {/* Field lines between the poles. */}
           {[-60, 0, 60].flatMap((x) => [-30, 30].map((d) => {
             const a = P(x, fieldDown ? 58 : -58, d);
@@ -166,7 +136,7 @@ export default function WireForce() {
           <line x1={P(-ROD_HALF, 8, rod)[0]} y1={P(-ROD_HALF, 8, rod)[1] - 2} x2={P(ROD_HALF, 8, rod)[0]} y2={P(ROD_HALF, 8, rod)[1] - 2} stroke="#f3c08b" strokeWidth={3} strokeLinecap="round" />
           {dots.map(([x, y], k) => <circle key={k} cx={x} cy={y} r={3.5} fill="#ffd23f" stroke="#8a5a00" strokeWidth={1} />)}
           {/* Upper pole last so it sits in front of the field lines. */}
-          <Box x0={-165} x1={95} y0={60} y1={84} d0={-55} d1={55} fill={topColor} label={setup.northTop ? "N" : "S"} />
+          <Box P={P} x0={-165} x1={95} y0={60} y1={84} d0={-55} d1={55} fill={topColor} label={setup.northTop ? "N" : "S"} />
           {closed ? (
             <>
               <Arrow from={P(setup.currentRight ? -70 : 70, -16, rod)} to={P(setup.currentRight ? 70 : -70, -16, rod)} color="#c77700" label="I" />
@@ -175,13 +145,14 @@ export default function WireForce() {
           ) : null}
           {/* Left-hand rule card, same directions as the scene. */}
           <g>
-            <rect x={452} y={8} width={182} height={178} rx={12} fill="#fff" stroke="#ded8ce" />
+            <rect x={452} y={8} width={182} height={200} rx={12} fill="#fff" stroke="#ded8ce" />
             <text x={543} y={28} textAnchor="middle" fontSize={12} fontWeight={900}>Bàn tay trái</text>
-            <Arrow from={ax(0, fieldDown ? 45 : -45, 0)} to={ax(0, fieldDown ? -45 : 45, 0)} color="#d62828" width={3} label="B" labelAt={ax(-14, fieldDown ? -40 : 40, 0)} />
+            <Arrow from={ax(0, fieldDown ? 45 : -45, 0)} to={ax(0, fieldDown ? -45 : 45, 0)} color="#d62828" width={3} label="Đường sức" size={12} labelAt={ax(-36, fieldDown ? -12 : 12, 0)} />
             <Arrow from={o} to={ax(setup.currentRight ? 55 : -55, 0, 0)} color="#c77700" width={3} label="I" />
             {closed || verdict !== null ? <Arrow from={o} to={ax(0, 0, sign * 75)} color="#171717" width={3} label="F" /> : <text x={o[0] + 18} y={o[1] - 30} fontSize={18} fontWeight={900} fill="#6c6a65">F = ?</text>}
-            <text x={464} y={162} fontSize={10.5} fontWeight={700} fill="#6c6a65">B: hướng vào lòng bàn tay</text>
-            <text x={464} y={177} fontSize={10.5} fontWeight={700} fill="#6c6a65">I: theo 4 ngón · F: ngón cái</text>
+            <text x={462} y={160} fontSize={10} fontWeight={700} fill="#6c6a65">Đường sức: vào lòng bàn tay</text>
+            <text x={462} y={176} fontSize={10} fontWeight={700} fill="#6c6a65">I (dòng điện): theo 4 ngón tay</text>
+            <text x={462} y={192} fontSize={10} fontWeight={700} fill="#6c6a65">F (lực từ): ngón tay cái</text>
           </g>
           <text x={150} y={22} fontSize={12} fontWeight={800} fill="#6c6a65">↗ phía xa em</text>
           <text x={14} y={330} fontSize={12} fontWeight={800} fill="#6c6a65">↙ phía em</text>

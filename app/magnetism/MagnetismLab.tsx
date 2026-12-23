@@ -10,13 +10,14 @@ const loading = () => <p className={styles.label}>Đang tải mô phỏng…</p>
 const views: Record<string, ComponentType> = {
   "ly9-tt-1": dynamic(() => import("./FieldLines"), { loading }),
   "ly9-tt-2": dynamic(() => import("./Solenoid"), { loading }),
+  "ly9-tt-train": dynamic(() => import("../MagnetTrainSimulator"), { loading }),
   "ly9-tt-3": dynamic(() => import("./WireForce"), { loading }),
   "ly9-tt-4": dynamic(() => import("./Motor"), { loading }),
   "ly9-tt-5": dynamic(() => import("./Induction"), { loading }),
   "ly9-tt-6": dynamic(() => import("./FallingMagnet"), { loading }),
 };
 
-/** Six magnetism simulations on one page; students see only the parts the teacher has opened. */
+/** The magnetism chapter on one page; students see only the parts the teacher has opened. */
 export default function MagnetismLab({ presentation = false }: { presentation?: boolean }) {
   const { status, failed } = useLessonStatus();
   if (!status) return <div className="waiting-card"><span className="loading-dot" /><div><h2>{failed ? "Mất kết nối" : "Đang mở bài"}</h2></div></div>;
