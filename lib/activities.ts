@@ -84,6 +84,13 @@ export const activityDefinitions = [
     description: "Lắp pin và nam châm cho tàu chạy.",
   },
   {
+    key: "magnetism-lab",
+    symbol: "⇋",
+    shortLabel: "Từ trường trực quan",
+    label: "Từ trường trực quan · 6 mô phỏng",
+    description: "Từ trường, ống dây, lực từ, động cơ, cảm ứng điện từ, nam châm rơi trong ống nhôm.",
+  },
+  {
     key: "hk1-review",
     symbol: "✎",
     shortLabel: "Ôn thi HK1",

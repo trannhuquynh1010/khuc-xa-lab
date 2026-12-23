@@ -7,4 +7,4 @@ export const subjects: { key: Subject; grade: string; label: string; href: strin
 ];
 
 /** Physics lessons with no answers to hand in (pure simulations): the only ones offered to Canvas. */
-export const canvasPhysicsActivities: readonly string[] = ["magnet-train", "dragonfly-balance"];
+export const canvasPhysicsActivities: readonly string[] = ["magnet-train", "magnetism-lab", "dragonfly-balance"];

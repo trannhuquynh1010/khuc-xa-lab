@@ -2,11 +2,13 @@ import "server-only";
 
 import { neon } from "@neondatabase/serverless";
 import { lessons } from "@/lib/lessons";
+import { defaultClosedKeys, magnetismPartKeys } from "@/lib/magnetism-parts";
 
 // Open/closed switch for the Công nghệ lessons (physics keeps activity_settings).
-// A lesson with no row is open, so lessons stay visible until the teacher closes them.
+// Also the parts of the physics lesson "Từ trường trực quan".
+// A key with no row takes its default: lessons open (so they stay visible), later magnetism parts closed.
 
-export const switchableLessonKeys = lessons.filter((lesson) => lesson.subject !== "ly9").map((lesson) => lesson.key);
+export const switchableLessonKeys = [...lessons.filter((lesson) => lesson.subject !== "ly9").map((lesson) => lesson.key), ...magnetismPartKeys];
 
 function getSql() {
   const url = process.env.DATABASE_URL;
@@ -36,8 +38,9 @@ let cache: { closed: Set<string>; expires: number } | null = null;
 async function closedLessons(fresh = false) {
   if (!fresh && cache && cache.expires > Date.now()) return cache.closed;
   await ensureTable();
-  const rows = await getSql()`SELECT lesson_key FROM lesson_settings WHERE NOT is_open`;
-  const closed = new Set(rows.map((row) => String(row.lesson_key)));
+  const rows = await getSql()`SELECT lesson_key, is_open FROM lesson_settings`;
+  const saved = new Map(rows.map((row) => [String(row.lesson_key), Boolean(row.is_open)]));
+  const closed = new Set(switchableLessonKeys.filter((key) => !(saved.get(key) ?? !defaultClosedKeys.includes(key))));
   cache = { closed, expires: Date.now() + 4000 };
   return closed;
 }

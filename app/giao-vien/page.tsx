@@ -1,4 +1,5 @@
 import { isTeacherAuthenticated } from "@/lib/auth";
+import MagnetismPartsPanel from "./MagnetismPartsPanel";
 import { getActivityDefinition, isActivityKey, type ActivityKey } from "@/lib/activities";
 import { isClassName, isRefractionQuizClassName } from "@/lib/classes";
 import { getPracticeAttemptSummary, getRefractionQuizClassSummary, listActivitySettings, listSchoolYears } from "@/lib/db";
@@ -149,6 +150,8 @@ export default async function TeacherPage({ searchParams }: { searchParams: Prom
           </div>
         </section>
       ) : null}
+
+      {selectedKey === "magnetism-lab" ? <MagnetismPartsPanel /> : null}
 
       {selectedKey === "magnet-train" ? (
         <section className="class-progress-panel">
