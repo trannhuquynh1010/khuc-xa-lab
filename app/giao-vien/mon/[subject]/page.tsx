@@ -36,7 +36,7 @@ export default async function SubjectPage({ params }: { params: Promise<{ subjec
     <main className="teacher-shell">
       <header className="teacher-header">
         <div className="teacher-header-copy"><p className="eyebrow">GIÁO VIÊN · {taughtClasses[subject.key].join(", ")}</p><h1>{subject.label}</h1></div>
-        <div className="teacher-actions"><Link className="secondary-button" href="/giao-vien">← Các môn</Link><a className="secondary-button" href={subject.href} target="_blank" rel="noopener">Trang học sinh ↗</a></div>
+        <div className="teacher-actions"><Link className="secondary-button" href="/giao-vien">← Các môn</Link><a className="secondary-button" href={subject.href} target="_blank" rel="noopener">Trang học sinh ↗</a>{subject.key !== "ly9" ? <Link className="secondary-button" href={`/cong-nghe/so-lop?mon=${subject.key}`}>📋 Sổ lớp: điểm danh, điểm cộng</Link> : null}</div>
       </header>
       <section className="rs-panel">
         <p>Bấm vào tên bài để xem chi tiết. Học sinh chỉ thấy bài đang mở{subject.key === "ly9" ? " (mở/đóng bài Vật lí trong trang chi tiết)" : ""}. <strong>Canvas</strong>: học sinh vào từ Canvas không cần đăng nhập, kết quả lưu ở Canvas. <strong>Chỉ dùng trên web</strong>: bài có nộp câu trả lời, học sinh đăng nhập trên web và kết quả lưu ở web.</p>
