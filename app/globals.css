@@ -15,6 +15,9 @@
 }
 
 * { box-sizing: border-box; }
+/* Animated drawings must never become the browser's scroll anchor: if a moving shape inside them is picked,
+   the page scrolls along with it (it bobbed up and down with the motor's spinning coil). */
+svg, canvas { overflow-anchor: none; }
 html { background: var(--page); font-size: 18px; }
 body {
   margin: 0;
