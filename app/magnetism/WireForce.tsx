@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type SVGProps } from "react";
+import { useRef, useState } from "react";
 import { rodForce } from "@/lib/magnetism";
 import styles from "./magnetism.module.css";
 import { Arrow, Box, makeProject, pts, type Pt } from "./oblique";
@@ -19,99 +19,17 @@ const ROD_LIMIT = 140;
 
 type Setup = { northTop: boolean; currentRight: boolean };
 
-// ---------- The left hand, drawn lying flat just above the rod ----------
-// The hand is drawn once in its own flat coordinates (u along the fingers from the wrist, v toward the thumb)
-// and laid into the horizontal plane of the scene with one affine transform, so its curves stay smooth.
-const HAND_Y = 34;
-const HAND_SCALE = 0.85;
-const HAND_DEPTH = 1.55; // the depth axis is foreshortened in this view: stretch the hand across it so it reads as a hand
-const HAND_SHIFT = -4;
-
-type Part = { x: number; y: number; w: number; h: number; r: number };
-const PALM: Part = { x: 0, y: -31, w: 76, h: 61, r: 14 };
-const WRIST: Part = { x: -34, y: -25, w: 48, h: 49, r: 0 };
-// Pinky, ring, middle, index: the index finger sits next to the thumb.
-const FINGER_PARTS: Part[] = [
-  { x: 56, y: -31, w: 64, h: 14, r: 7 },
-  { x: 56, y: -16, w: 82, h: 15, r: 7.5 },
-  { x: 56, y: 0.5, w: 90, h: 15, r: 7.5 },
-  { x: 56, y: 16.5, w: 80, h: 14, r: 7 },
-];
-const THUMB: Part = { x: 20, y: 6, w: 19, h: 84, r: 9.5 };
-
-function rect(part: Part, props: SVGProps<SVGRectElement>, key?: string | number) {
-  return <rect key={key} x={part.x} y={part.y} width={part.w} height={part.h} rx={part.r} vectorEffect="non-scaling-stroke" {...props} />;
-}
-
-/**
- * A left hand for the left-hand rule: the field lines go into the palm, the four fingers follow the current,
- * the thumb (spread out at 90°) gives the force. Before K is closed the thumb is only a dashed outline with "?".
- */
-function LeftHand({ rod, along, force, palmUp, thumb }: { rod: number; along: number; force: number; palmUp: boolean; thumb: boolean }) {
-  const s = HAND_SCALE;
-  const k = HAND_DEPTH * force * s;
-  const e = CX + along * HAND_SHIFT + 0.55 * rod;
-  const f = CY - HAND_Y - 0.38 * rod;
-  const matrix = `matrix(${along * s} 0 ${0.55 * k} ${-0.38 * k} ${e} ${f})`;
-  const at = (u: number, v: number) => [e + along * s * u + 0.55 * k * v, f - 0.38 * k * v] as const;
-  const fade = `arm-${palmUp ? "u" : "d"}`;
-  const skin = palmUp ? "#f6cfa8" : "#e9b48a";
-  const edge = "#7a4520";
-  const solid = [PALM, ...FINGER_PARTS, ...(thumb ? [THUMB] : [])];
-  const q = at(THUMB.x + THUMB.w / 2, THUMB.y + THUMB.h - 6);
-  return (
-    <g>
-      <g transform={matrix}>
-        <defs>
-          <linearGradient id={fade} gradientUnits="userSpaceOnUse" x1={-110} y1={0} x2={-30} y2={0}>
-            <stop offset={0} stopColor={skin} stopOpacity={0} />
-            <stop offset={1} stopColor={skin} stopOpacity={1} />
-          </linearGradient>
-        </defs>
-        {/* Forearm fading out, so the hand does not end in a hard cut. */}
-        <path d="M -110 -27 L -30 -25 L -30 24 L -110 26 Z" fill={`url(#${fade})`} />
-        {/* Outline pass then fill pass: the parts merge into one silhouette, the small gaps between fingers stay as lines. */}
-        {solid.map((part, i) => rect(part, { fill: edge, stroke: edge, strokeWidth: 3.2, strokeLinejoin: "round" }, `o${i}`))}
-        {solid.map((part, i) => rect(part, { fill: skin }, `f${i}`))}
-        {/* Wrist: open on the arm side, so it runs into the fading forearm. */}
-        {rect(WRIST, { fill: skin })}
-        <path d="M -60 -26 L 2 -25.5 M -60 25 L 2 24.5" stroke={edge} strokeWidth={1.6} fill="none" opacity={0.7} vectorEffect="non-scaling-stroke" />
-        {/* Fill the seam between the thumb and the palm. */}
-        {thumb ? <ellipse cx={30} cy={10} rx={14} ry={18} fill={skin} /> : null}
-        {palmUp ? (
-          <g fill="none" stroke="#c98d62" strokeWidth={1.4} vectorEffect="non-scaling-stroke" strokeLinecap="round">
-            <path d="M 8 18 Q 30 4 46 -26" vectorEffect="non-scaling-stroke" />
-            <path d="M 44 22 Q 56 4 70 -6" vectorEffect="non-scaling-stroke" />
-          </g>
-        ) : (
-          <g fill="#f8dcc4" stroke="#c98d62" strokeWidth={1} vectorEffect="non-scaling-stroke">
-            {FINGER_PARTS.map((part, i) => <rect key={i} x={part.x + part.w - 16} y={part.y + 3} width={11} height={part.h - 6} rx={4} vectorEffect="non-scaling-stroke" />)}
-            {thumb ? <rect x={THUMB.x + 4} y={THUMB.y + THUMB.h - 17} width={THUMB.w - 8} height={11} rx={4} vectorEffect="non-scaling-stroke" /> : null}
-          </g>
-        )}
-        {thumb ? null : rect(THUMB, { fill: "rgba(255,255,255,.55)", stroke: edge, strokeWidth: 1.6, strokeDasharray: "5 4" })}
-      </g>
-      {thumb ? null : <text x={q[0]} y={q[1] + 7} textAnchor="middle" fontSize={20} fontWeight={900} fill="#171717" stroke="#fff" strokeWidth={4} paintOrder="stroke">?</text>}
-    </g>
-  );
-}
-
-/** Arrowheads spaced along the circuit, gliding the way the current flows. */
-function currentArrows(path: Pt[], phase: number) {
-  const lengths = path.slice(1).map((p, i) => Math.hypot(p[0] - path[i][0], p[1] - path[i][1]));
-  const total = lengths.reduce((a, b) => a + b, 0);
-  const count = Math.max(1, Math.round(total / 64));
-  return Array.from({ length: count }, (_, k) => {
-    let s = ((phase + k / count) % 1) * total;
-    let i = 0;
-    while (i < lengths.length - 1 && s > lengths[i]) { s -= lengths[i]; i++; }
-    const t = lengths[i] ? s / lengths[i] : 0;
-    const x = path[i][0] + (path[i + 1][0] - path[i][0]) * t;
-    const y = path[i][1] + (path[i + 1][1] - path[i][1]) * t;
-    const a = Math.atan2(path[i + 1][1] - path[i][1], path[i + 1][0] - path[i][0]);
-    const c = Math.cos(a);
-    const sn = Math.sin(a);
-    return pts([[x + c * 7, y + sn * 7], [x - c * 6 - sn * 6.5, y - sn * 6 + c * 6.5], [x - c * 6 + sn * 6.5, y - sn * 6 - c * 6.5]]);
+/** One fixed arrowhead in the middle of each straight piece of the circuit, pointing the way the current flows. */
+function currentArrows(path: Pt[], skip: number) {
+  return path.slice(1).flatMap((to, i) => {
+    const from = path[i];
+    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    if (length < 40 || i === skip) return [];
+    const x = (from[0] + to[0]) / 2;
+    const y = (from[1] + to[1]) / 2;
+    const c = (to[0] - from[0]) / length;
+    const sn = (to[1] - from[1]) / length;
+    return [pts([[x + c * 9, y + sn * 9], [x - c * 7 - sn * 7.5, y - sn * 7 + c * 7.5], [x - c * 7 + sn * 7.5, y - sn * 7 - c * 7.5]])];
   });
 }
 
@@ -124,9 +42,8 @@ export default function WireForce() {
   const [score, setScore] = useState({ right: 0, total: 0 });
   const [cases, setCases] = useState<Set<string>>(new Set());
   const [faster, setFaster] = useState(false);
-  const [view, setView] = useState({ rod: 0, phase: 0 });
-  const [hand, setHand] = useState(false);
-  const motion = useRef({ rod: 0, v: 0, phase: 0 });
+  const [view, setView] = useState({ rod: 0 });
+  const motion = useRef({ rod: 0, v: 0 });
   const stage = useRef<HTMLDivElement | null>(null);
 
   const force = rodForce(setup.northTop, setup.currentRight);
@@ -137,17 +54,15 @@ export default function WireForce() {
     if (closed) {
       const inField = Math.abs(m.rod) < 70; // the force acts only between the poles
       m.v += (inField ? sign * amps * 60 : 0) * dt - m.v * 0.6 * dt;
-      m.phase = (m.phase + dt * amps * 0.5) % 1;
     } else m.v *= Math.max(0, 1 - dt * 4);
     m.rod += m.v * dt;
     if (Math.abs(m.rod) > ROD_LIMIT) { m.rod = Math.sign(m.rod) * ROD_LIMIT; m.v = 0; }
-    if (Math.abs(m.rod - view.rod) > 0.05 || closed) setView({ rod: m.rod, phase: m.phase });
+    if (Math.abs(m.rod - view.rod) > 0.05) setView({ rod: m.rod });
   });
 
   function reset(next?: Setup) {
-    setHand(false);
-    motion.current = { rod: 0, v: 0, phase: 0 };
-    setView({ rod: 0, phase: 0 });
+    motion.current = { rod: 0, v: 0 };
+    setView({ rod: 0 });
     setClosed(false);
     setGuess(null);
     setVerdict(null);
@@ -183,8 +98,7 @@ export default function WireForce() {
   const nearL = P(-RAIL_X, 0, RAIL_NEAR);
   const nearR = P(RAIL_X, 0, RAIL_NEAR);
   const loop: Pt[] = [[160, 362], [nearL[0], 362], nearL, P(-RAIL_X, 0, rod), P(RAIL_X, 0, rod), nearR, [nearR[0], 362], [230, 362]];
-  const arrows = closed ? currentArrows(leftPlus ? loop : [...loop].reverse(), view.phase) : [];
-  const showHand = hand || closed || verdict !== null;
+  const arrows = closed ? currentArrows(leftPlus ? loop : [...loop].reverse(), 3) : []; // skip the rod: it has the big I arrow
 
   // Three arrows of the left-hand rule, drawn in the same directions as in the scene.
   const ax = (x: number, y: number, d: number) => { const [px, py] = P(x, y, d); return [px - CX + 535, py - CY + 92] as const; };
@@ -230,17 +144,7 @@ export default function WireForce() {
           {/* Upper pole last so it sits in front of the field lines. */}
           <Box P={P} x0={-165} x1={95} y0={60} y1={84} d0={-55} d1={55} fill={topColor} label={setup.northTop ? "N" : "S"} />
           {closed ? <Arrow from={P(setup.currentRight ? -70 : 70, -16, rod)} to={P(setup.currentRight ? 70 : -70, -16, rod)} color="#c77700" label="I" /> : null}
-          {showHand ? <LeftHand rod={rod} along={setup.currentRight ? 1 : -1} force={sign} palmUp={fieldDown} thumb={closed || verdict !== null} /> : null}
           {closed ? <Arrow from={rodMid} to={P(0, 6, rod + sign * 95)} color="#171717" width={6} label="F" /> : null}
-          {showHand ? (
-            <g fontSize={12} fontWeight={800}>
-              <text x={14} y={46} fontSize={13} fontWeight={900} fill="#8a4f24">✋ Bàn tay trái đặt trên thanh đồng</text>
-              <text x={14} y={64} fill="#d62828">• Lòng bàn tay {fieldDown ? "ngửa lên" : "úp xuống"}:</text>
-              <text x={24} y={78} fill="#d62828">đường sức đi vào lòng bàn tay</text>
-              <text x={14} y={95} fill="#c77700">• 4 ngón tay: theo chiều I</text>
-              <text x={14} y={112} fill="#171717">• Ngón cái choãi ra: {closed || verdict !== null ? "chiều F" : "chiều F = ?"}</text>
-            </g>
-          ) : null}
           {/* Left-hand rule card, same directions as the scene. */}
           <g>
             <rect x={452} y={8} width={182} height={200} rx={12} fill="#fff" stroke="#ded8ce" />
@@ -260,7 +164,6 @@ export default function WireForce() {
         <span className={styles.label}>Trước khi đóng K, em đoán thanh đồng sẽ:</span>
         <button type="button" className={styles.chip} disabled={closed || verdict !== null} aria-pressed={guess === "away"} onClick={() => setGuess("away")}>↗ Lăn ra xa</button>
         <button type="button" className={styles.chip} disabled={closed || verdict !== null} aria-pressed={guess === "toward"} onClick={() => setGuess("toward")}>↙ Lăn lại gần em</button>
-        <button type="button" className={styles.chip} aria-pressed={showHand} disabled={closed || verdict !== null} onClick={() => setHand(!hand)}>✋ Đặt bàn tay trái lên dây</button>
         <button type="button" className={`${styles.chip} ${styles.go}`} onClick={close}>{closed ? "Mở khoá K" : "Đóng khoá K"}</button>
         <button type="button" className={styles.chip} onClick={() => reset()}>Đặt lại thanh</button>
         <span className={styles.readout}><span><em>Đoán đúng</em> {score.right}/{score.total}</span></span>
