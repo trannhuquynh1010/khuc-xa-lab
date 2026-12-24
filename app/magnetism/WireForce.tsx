@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type SVGProps } from "react";
 import { rodForce } from "@/lib/magnetism";
 import styles from "./magnetism.module.css";
 import { Arrow, Box, makeProject, pts, type Pt } from "./oblique";
@@ -20,58 +20,87 @@ const ROD_LIMIT = 140;
 type Setup = { northTop: boolean; currentRight: boolean };
 
 // ---------- The left hand, drawn lying flat just above the rod ----------
-// Local coordinates on the hand: u along the fingers (from the wrist), v toward the thumb.
+// The hand is drawn once in its own flat coordinates (u along the fingers from the wrist, v toward the thumb)
+// and laid into the horizontal plane of the scene with one affine transform, so its curves stay smooth.
 const HAND_Y = 34;
-type UV = [number, number];
+const HAND_SCALE = 0.85;
+const HAND_DEPTH = 1.55; // the depth axis is foreshortened in this view: stretch the hand across it so it reads as a hand
+const HAND_SHIFT = -4;
 
-function capsule(u0: number, v0: number, u1: number, v1: number, w: number): UV[] {
-  const a = Math.atan2(v1 - v0, u1 - u0);
-  const nu = -Math.sin(a) * w;
-  const nv = Math.cos(a) * w;
-  const tip = Array.from({ length: 7 }, (_, i) => {
-    const t = a - Math.PI / 2 + (i * Math.PI) / 6;
-    return [u1 + Math.cos(t) * w, v1 + Math.sin(t) * w] as UV;
-  });
-  return [[u0 - nu, v0 - nv], ...tip, [u0 + nu, v0 + nv]];
+type Part = { x: number; y: number; w: number; h: number; r: number };
+const PALM: Part = { x: 0, y: -31, w: 76, h: 61, r: 14 };
+const WRIST: Part = { x: -34, y: -25, w: 48, h: 49, r: 0 };
+// Pinky, ring, middle, index: the index finger sits next to the thumb.
+const FINGER_PARTS: Part[] = [
+  { x: 56, y: -31, w: 64, h: 14, r: 7 },
+  { x: 56, y: -16, w: 82, h: 15, r: 7.5 },
+  { x: 56, y: 0.5, w: 90, h: 15, r: 7.5 },
+  { x: 56, y: 16.5, w: 80, h: 14, r: 7 },
+];
+const THUMB: Part = { x: 20, y: 6, w: 19, h: 84, r: 9.5 };
+
+function rect(part: Part, props: SVGProps<SVGRectElement>, key?: string | number) {
+  return <rect key={key} x={part.x} y={part.y} width={part.w} height={part.h} rx={part.r} vectorEffect="non-scaling-stroke" {...props} />;
 }
-
-function rounded(u0: number, u1: number, v0: number, v1: number, r: number): UV[] {
-  const out: UV[] = [];
-  const corners: [number, number, number][] = [[u1 - r, v0 + r, -Math.PI / 2], [u1 - r, v1 - r, 0], [u0 + r, v1 - r, Math.PI / 2], [u0 + r, v0 + r, Math.PI]];
-  for (const [cu, cv, start] of corners) for (let i = 0; i <= 4; i++) out.push([cu + Math.cos(start + (i * Math.PI) / 8) * r, cv + Math.sin(start + (i * Math.PI) / 8) * r]);
-  return out;
-}
-
-const FINGERS: [number, number][] = [[15, 50], [5, 56], [-5, 53], [-15, 44]]; // [v, tip u]: index finger next to the thumb
 
 /**
- * A left hand for the left-hand rule. Palm faces where the field lines come from,
- * fingers run along the current, the thumb along the force.
+ * A left hand for the left-hand rule: the field lines go into the palm, the four fingers follow the current,
+ * the thumb (spread out at 90°) gives the force. Before K is closed the thumb is only a dashed outline with "?".
  */
 function LeftHand({ rod, along, force, palmUp, thumb }: { rod: number; along: number; force: number; palmUp: boolean; thumb: boolean }) {
-  const map = ([u, v]: UV): Pt => P(along * (1.25 * u + 30), HAND_Y, rod + force * 1.25 * v);
-  const poly = (list: UV[]) => pts(list.map(map));
-  const skin = palmUp ? "#f7cfa6" : "#e3a878";
-  const line = { stroke: "#8a4f24", strokeWidth: 1.6, strokeLinejoin: "round" as const };
-  const thumbEnd = thumb ? 78 : 34;
-  const tip = map([-24, thumbEnd + 16]);
+  const s = HAND_SCALE;
+  const k = HAND_DEPTH * force * s;
+  const e = CX + along * HAND_SHIFT + 0.55 * rod;
+  const f = CY - HAND_Y - 0.38 * rod;
+  const matrix = `matrix(${along * s} 0 ${0.55 * k} ${-0.38 * k} ${e} ${f})`;
+  const at = (u: number, v: number) => [e + along * s * u + 0.55 * k * v, f - 0.38 * k * v] as const;
+  const fade = `arm-${palmUp ? "u" : "d"}`;
+  const skin = palmUp ? "#f6cfa8" : "#e9b48a";
+  const edge = "#7a4520";
+  const solid = [PALM, ...FINGER_PARTS, ...(thumb ? [THUMB] : [])];
+  const q = at(THUMB.x + THUMB.w / 2, THUMB.y + THUMB.h - 6);
   return (
     <g>
-      <polygon points={poly(rounded(-110, -46, -17, 17, 4))} fill="#7a5ea8" {...line} />
-      <polygon points={poly(capsule(-24, 16, -24, thumbEnd, 9))} fill={skin} {...line} />
-      {FINGERS.map(([v, end]) => <polygon key={v} points={poly(capsule(0, v, end, v, 5.2))} fill={skin} {...line} />)}
-      <polygon points={poly(rounded(-50, 6, -22, 23, 9))} fill={skin} {...line} />
-      {palmUp ? <polyline points={poly([[-40, 10], [-20, 4], [0, 8]])} fill="none" stroke="#c98a5c" strokeWidth={1.4} /> : null}
-      {thumb ? null : <text x={tip[0]} y={tip[1] + 6} textAnchor="middle" fontSize={20} fontWeight={900} fill="#171717" stroke="#fff" strokeWidth={4} paintOrder="stroke">?</text>}
+      <g transform={matrix}>
+        <defs>
+          <linearGradient id={fade} gradientUnits="userSpaceOnUse" x1={-110} y1={0} x2={-30} y2={0}>
+            <stop offset={0} stopColor={skin} stopOpacity={0} />
+            <stop offset={1} stopColor={skin} stopOpacity={1} />
+          </linearGradient>
+        </defs>
+        {/* Forearm fading out, so the hand does not end in a hard cut. */}
+        <path d="M -110 -27 L -30 -25 L -30 24 L -110 26 Z" fill={`url(#${fade})`} />
+        {/* Outline pass then fill pass: the parts merge into one silhouette, the small gaps between fingers stay as lines. */}
+        {solid.map((part, i) => rect(part, { fill: edge, stroke: edge, strokeWidth: 3.2, strokeLinejoin: "round" }, `o${i}`))}
+        {solid.map((part, i) => rect(part, { fill: skin }, `f${i}`))}
+        {/* Wrist: open on the arm side, so it runs into the fading forearm. */}
+        {rect(WRIST, { fill: skin })}
+        <path d="M -60 -26 L 2 -25.5 M -60 25 L 2 24.5" stroke={edge} strokeWidth={1.6} fill="none" opacity={0.7} vectorEffect="non-scaling-stroke" />
+        {/* Fill the seam between the thumb and the palm. */}
+        {thumb ? <ellipse cx={30} cy={10} rx={14} ry={18} fill={skin} /> : null}
+        {palmUp ? (
+          <g fill="none" stroke="#c98d62" strokeWidth={1.4} vectorEffect="non-scaling-stroke" strokeLinecap="round">
+            <path d="M 8 18 Q 30 4 46 -26" vectorEffect="non-scaling-stroke" />
+            <path d="M 44 22 Q 56 4 70 -6" vectorEffect="non-scaling-stroke" />
+          </g>
+        ) : (
+          <g fill="#f8dcc4" stroke="#c98d62" strokeWidth={1} vectorEffect="non-scaling-stroke">
+            {FINGER_PARTS.map((part, i) => <rect key={i} x={part.x + part.w - 16} y={part.y + 3} width={11} height={part.h - 6} rx={4} vectorEffect="non-scaling-stroke" />)}
+            {thumb ? <rect x={THUMB.x + 4} y={THUMB.y + THUMB.h - 17} width={THUMB.w - 8} height={11} rx={4} vectorEffect="non-scaling-stroke" /> : null}
+          </g>
+        )}
+        {thumb ? null : rect(THUMB, { fill: "rgba(255,255,255,.55)", stroke: edge, strokeWidth: 1.6, strokeDasharray: "5 4" })}
+      </g>
+      {thumb ? null : <text x={q[0]} y={q[1] + 7} textAnchor="middle" fontSize={20} fontWeight={900} fill="#171717" stroke="#fff" strokeWidth={4} paintOrder="stroke">?</text>}
     </g>
   );
 }
 
-/** Small arrowheads moving along the circuit, pointing the way the current flows. */
+/** Arrowheads spaced along the circuit, gliding the way the current flows. */
 function currentArrows(path: Pt[], phase: number) {
   const lengths = path.slice(1).map((p, i) => Math.hypot(p[0] - path[i][0], p[1] - path[i][1]));
   const total = lengths.reduce((a, b) => a + b, 0);
-  const count = Math.max(1, Math.round(total / 30));
+  const count = Math.max(1, Math.round(total / 64));
   return Array.from({ length: count }, (_, k) => {
     let s = ((phase + k / count) % 1) * total;
     let i = 0;
@@ -82,7 +111,7 @@ function currentArrows(path: Pt[], phase: number) {
     const a = Math.atan2(path[i + 1][1] - path[i][1], path[i + 1][0] - path[i][0]);
     const c = Math.cos(a);
     const sn = Math.sin(a);
-    return pts([[x + c * 8, y + sn * 8], [x - c * 5 - sn * 6, y - sn * 5 + c * 6], [x - c * 2, y - sn * 2], [x - c * 5 + sn * 6, y - sn * 5 - c * 6]]);
+    return pts([[x + c * 7, y + sn * 7], [x - c * 6 - sn * 6.5, y - sn * 6 + c * 6.5], [x - c * 6 + sn * 6.5, y - sn * 6 - c * 6.5]]);
   });
 }
 
@@ -193,10 +222,11 @@ export default function WireForce() {
           <text x={223} y={367} textAnchor="middle" fill="#fff" fontSize={14} fontWeight={900}>{leftPlus ? "–" : "+"}</text>
           <line x1={230} y1={362} x2={closed ? 272 : 266} y2={closed ? 362 : 345} stroke="#171717" strokeWidth={3} strokeLinecap="round" />
           <text x={251} y={344} textAnchor="middle" fontSize={12} fontWeight={800}>K</text>
+          {closed ? <polyline points={pts(loop)} fill="none" stroke="rgba(255, 166, 0, .45)" strokeWidth={7} strokeLinejoin="round" strokeLinecap="round" /> : null}
           {/* The copper rod. */}
           <line x1={P(-ROD_HALF, 6, rod)[0]} y1={P(-ROD_HALF, 6, rod)[1]} x2={P(ROD_HALF, 6, rod)[0]} y2={P(ROD_HALF, 6, rod)[1]} stroke="#b8692e" strokeWidth={11} strokeLinecap="round" />
           <line x1={P(-ROD_HALF, 8, rod)[0]} y1={P(-ROD_HALF, 8, rod)[1] - 2} x2={P(ROD_HALF, 8, rod)[0]} y2={P(ROD_HALF, 8, rod)[1] - 2} stroke="#f3c08b" strokeWidth={3} strokeLinecap="round" />
-          {arrows.map((points, k) => <polygon key={k} points={points} fill="#e07b00" stroke="#fff" strokeWidth={1.2} strokeLinejoin="round" />)}
+          {arrows.map((points, k) => <polygon key={k} points={points} fill="#d35400" stroke="#7a2e00" strokeWidth={1} strokeLinejoin="round" />)}
           {/* Upper pole last so it sits in front of the field lines. */}
           <Box P={P} x0={-165} x1={95} y0={60} y1={84} d0={-55} d1={55} fill={topColor} label={setup.northTop ? "N" : "S"} />
           {closed ? <Arrow from={P(setup.currentRight ? -70 : 70, -16, rod)} to={P(setup.currentRight ? 70 : -70, -16, rod)} color="#c77700" label="I" /> : null}
