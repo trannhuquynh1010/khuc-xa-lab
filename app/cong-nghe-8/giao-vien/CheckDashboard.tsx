@@ -1,11 +1,28 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { QTYPE_LABEL, itemPoints, type AttemptItems } from "@/lib/cn8-checks";
+import { BONUS_TOP, QTYPE_LABEL, itemPoints, rankPassed, summarizeItems, type AttemptItems, type CheckModule } from "@/lib/cn8-checks";
 import { checkModules } from "@/lib/cn8-modules";
+import { isCbClass } from "@/lib/cn-classbook";
 
-type Row = { learnerId: string; learnerName: string; attempt: number; items: AttemptItems; score: number; complete: boolean; best: number; passedAt: string | null; updatedAt: string };
+type Row = { learnerId: string; learnerName: string; attempt: number; items: AttemptItems; score: number; complete: boolean; best: number; passedAt: string | null; createdAt: string; updatedAt: string };
 type Count = { moduleKey: string; count: number; passed: number };
+type Student = { code: string; name: string; className: string; stt: number };
+
+const OTHER = "Khác";
+const ACTIVE_MS = 3 * 60_000;
+const minutes = (from: string, to: string) => Math.max(1, Math.round((Date.parse(to) - Date.parse(from)) / 60_000));
+
+/** Trạng thái một em: chưa vào, đang làm đề mấy, xong đề mấy, đúng hết. */
+function statusOf(mod: CheckModule, row: Row | undefined, now: number) {
+  if (!row) return { text: "Chưa vào", tone: "none" };
+  const sum = summarizeItems(mod, row.items);
+  const active = now - Date.parse(row.updatedAt) < ACTIVE_MS;
+  if (row.passedAt) return { text: active && !sum.complete ? `✓ Đúng hết · đang luyện đề ${row.attempt}` : "✓ Đúng hết", tone: "ready" };
+  if (sum.complete) return { text: `Xong đề ${row.attempt} · ${row.score} điểm`, tone: "review" };
+  if (!sum.answered) return { text: `${active ? "Mới mở" : "Đã mở"} đề ${row.attempt}`, tone: active ? "doing live" : "doing" };
+  return { text: `Đang làm đề ${row.attempt} · ${sum.solved}/${sum.total} câu${active ? "" : " · tạm dừng"}`, tone: active ? "doing live" : "doing" };
+}
 
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 const when = (s: string) => new Date(s).toLocaleString("vi-VN", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -13,7 +30,12 @@ const when = (s: string) => new Date(s).toLocaleString("vi-VN", { day: "2-digit"
 export default function CheckDashboard({ initialModule }: { initialModule?: string } = {}) {
   const modules = checkModules;
   const [moduleKey, setModuleKey] = useState(modules.find((m) => m.key === initialModule)?.key ?? modules[0].key);
-  const [rows, setRows] = useState<Row[]>([]);
+  const [allRows, setRows] = useState<Row[]>([]);
+  const [students, setStudents] = useState<Student[]>([]);
+  const [klass, setKlass] = useState<string | null>(null);
+  const [now, setNow] = useState(0);
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
   const [counts, setCounts] = useState<Count[]>([]);
   const [error, setError] = useState("");
   const [loadedAt, setLoadedAt] = useState("");
@@ -27,6 +49,8 @@ export default function CheckDashboard({ initialModule }: { initialModule?: stri
       if (!res.ok) throw new Error(data.error || "Lỗi tải dữ liệu");
       setCounts(data.counts);
       setRows(data.rows);
+      setStudents(data.students ?? []);
+      setNow(Date.now());
       setError("");
       setLoadedAt(new Date().toLocaleTimeString("vi-VN"));
     } catch (e) {
@@ -39,6 +63,35 @@ export default function CheckDashboard({ initialModule }: { initialModule?: stri
     const iv = window.setInterval(load, 5000);
     return () => { window.clearTimeout(first); window.clearInterval(iv); };
   }, [load]);
+
+  const classOf = new Map(students.map((s) => [s.code, s.className]));
+  const rank = rankPassed(allRows.map((r) => ({ learnerId: r.learnerId, className: classOf.get(r.learnerId) ?? null, passedAt: r.passedAt })));
+  const classNames = [...new Set(students.map((s) => s.className))].sort((a, b) => a.localeCompare(b, "vi", { numeric: true }));
+  const others = allRows.filter((r) => !classOf.has(r.learnerId));
+  if (others.length) classNames.push(OTHER);
+  // Mặc định mở lớp vừa có em làm bài gần nhất.
+  const latest = [...allRows].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).find((r) => classOf.has(r.learnerId));
+  const current = klass && classNames.includes(klass) ? klass : (latest ? classOf.get(latest.learnerId)! : classNames[0] ?? OTHER);
+  const roll = students.filter((s) => s.className === current).sort((a, b) => a.stt - b.stt);
+  const rowOf = new Map(allRows.map((r) => [r.learnerId, r]));
+  const rows = current === OTHER ? others : allRows.filter((r) => classOf.get(r.learnerId) === current);
+  const topCount = rows.filter((r) => (rank.get(r.learnerId) ?? 99) <= BONUS_TOP).length;
+  const liveCount = rows.filter((r) => now - Date.parse(r.updatedAt) < ACTIVE_MS).length;
+
+  const toClassbook = async () => {
+    setBusy(true);
+    setNotice("");
+    try {
+      const res = await fetch("/api/cn8-checks/teacher", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "to-classbook", module: moduleKey, className: current }) });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Chưa ghi được.");
+      setNotice(data.added ? `Đã ghi +1 vào Sổ lớp ${current} (tuần ${data.week}) cho ${data.added} em.` : `Các em trong top ${BONUS_TOP} của ${current} đều đã có +1 trong Sổ lớp.`);
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "Chưa ghi được.");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const total = mod.slots.length;
   const passed = rows.filter((r) => r.passedAt);
@@ -87,11 +140,20 @@ export default function CheckDashboard({ initialModule }: { initialModule?: stri
         </div>
       </section>
 
+      <section className="ck-card ckd-filters">
+        <div className="ckd-modules" role="tablist" aria-label="Chọn lớp">
+          {classNames.map((name) => {
+            const n = name === OTHER ? others.length : allRows.filter((r) => classOf.get(r.learnerId) === name).length;
+            return <button key={name} type="button" role="tab" aria-selected={name === current} className={`ckd-tab ${name === current ? "on" : ""}`} onClick={() => setKlass(name)}>{name}{n ? ` · ${n}` : ""}</button>;
+          })}
+        </div>
+      </section>
+
       <section className="ckd-kpis">
-        <div><strong>{rows.length}</strong><span>học sinh đã vào làm</span></div>
+        <div><strong>{rows.length}{current === OTHER ? "" : `/${roll.length}`}</strong><span>học sinh đã vào làm{liveCount ? ` · ${liveCount} đang làm` : ""}</span></div>
         <div><strong>{finished.length}</strong><span>đã làm xong ít nhất 1 đề</span></div>
-        <div className="good"><strong>{passed.length}</strong><span>đạt điểm cộng (đúng hết {total}/{total})</span></div>
-        <div className="warn"><strong>{avgBest}</strong><span>điểm cao nhất trung bình /100</span></div>
+        <div className="good"><strong>{passed.length}</strong><span>đúng hết {total}/{total}</span></div>
+        <div className="warn"><strong>{topCount}/{BONUS_TOP}</strong><span>suất +1 đã có chủ (đúng hết sớm nhất)</span></div>
       </section>
 
       {weakest.length ? (
@@ -102,7 +164,7 @@ export default function CheckDashboard({ initialModule }: { initialModule?: stri
       ) : null}
 
       <section className="ck-card">
-        <h2 className="ckd-h">Từng câu hỏi (đề hiện tại của mỗi học sinh)</h2>
+        <h2 className="ckd-h">Từng câu hỏi – lớp {current} (đề hiện tại của mỗi học sinh) · điểm cao nhất TB {avgBest}/100</h2>
         <div className="ckd-qs">
           {stats.map((x, i) => (
             <article key={x.s.id} className="ckd-q">
@@ -125,41 +187,53 @@ export default function CheckDashboard({ initialModule }: { initialModule?: stri
       </section>
 
       <section className="ck-card">
-        <h2 className="ckd-h">Từng học sinh</h2>
+        <div className="ckd-row">
+          <h2 className="ckd-h">Lớp {current}: từng học sinh</h2>
+          {isCbClass(current) && topCount ? <button type="button" className="ck-btn" disabled={busy} onClick={toClassbook}>{busy ? "Đang ghi…" : `📋 Ghi +1 vào Sổ lớp cho ${topCount} em`}</button> : null}
+        </div>
+        {notice ? <p className="ckd-notice" role="status">{notice}</p> : null}
         <div className="ckd-table-wrap">
-          <table className="ckd-table">
+          <table className="ckd-table ckd-roll">
             <thead>
               <tr>
-                <th>Học sinh</th><th>Đề số</th>
+                <th>STT</th><th>Học sinh</th><th>Trạng thái</th><th>Đề số</th>
                 {mod.slots.map((s, i) => <th key={s.id} title={s.skill}>{i + 1}</th>)}
-                <th>Điểm đề</th><th>Cao nhất</th><th>Điểm cộng</th><th />
+                <th>Điểm đề</th><th>Cao nhất</th><th>Đúng hết sau</th><th>Điểm cộng</th><th />
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => (
-                <tr key={r.learnerId}>
-                  <td title={`Mã Canvas: ${r.learnerId}`}>{r.learnerName || r.learnerId}</td>
-                  <td>{r.attempt}</td>
-                  {mod.slots.map((s) => {
-                    const it = r.items[s.id];
-                    const p = itemPoints(s.type, it);
-                    const [c, t] = !it ? ["", "·"] : p === 1 ? ["ok", "✓"] : it.ok ? ["retry", "½"] : it.revealed ? ["bad", "✗"] : ["try", "…"];
-                    return <td key={s.id} className={`cell ${c}`} title={it ? `${it.tries} lần · lần đầu: ${it.first}` : "chưa làm"}>{t}</td>;
-                  })}
-                  <td>{r.complete ? r.score : "…"}</td>
-                  <td><b>{r.best}</b></td>
-                  <td>{r.passedAt ? <span className="ckd-status ready">✓ {when(r.passedAt)}</span> : <span className="ckd-status doing">chưa</span>}</td>
-                  <td><button type="button" className={`ckd-mini ${arm === r.learnerId ? "danger" : ""}`} onClick={() => reset(r.learnerId)}>{arm === r.learnerId ? "Bấm lần nữa để xoá" : "Xoá"}</button></td>
-                </tr>
-              ))}
-              {!rows.length ? <tr><td colSpan={total + 6} className="ckd-empty">Chưa có học sinh nào làm module này qua Canvas.</td></tr> : null}
+              {(current === OTHER ? others.map((r) => ({ code: r.learnerId, name: r.learnerName || r.learnerId, stt: 0 })) : roll).map((st) => {
+                const r = rowOf.get(st.code);
+                const status = statusOf(mod, r, now);
+                const k = rank.get(st.code);
+                return (
+                  <tr key={st.code} className={r ? "" : "ckd-absent"}>
+                    <td>{st.stt || "–"}</td>
+                    <td title={`Mã: ${st.code}`}>{st.name}</td>
+                    <td><span className={`ckd-status ${status.tone}`}>{status.text}</span></td>
+                    <td>{r ? r.attempt : ""}</td>
+                    {mod.slots.map((s) => {
+                      const it = r?.items[s.id];
+                      const p = itemPoints(s.type, it);
+                      const [c, t] = !it ? ["", r ? "·" : ""] : p === 1 ? ["ok", "✓"] : it.ok ? ["retry", "½"] : it.revealed ? ["bad", "✗"] : ["try", "…"];
+                      return <td key={s.id} className={`cell ${c}`} title={it ? `${it.tries} lần · lần đầu: ${it.first}` : "chưa làm"}>{t}</td>;
+                    })}
+                    <td>{r ? (r.complete ? r.score : "…") : ""}</td>
+                    <td>{r ? <b>{r.best}</b> : ""}</td>
+                    <td>{r?.passedAt ? <span title={`Đúng hết lúc ${when(r.passedAt)}`}>{minutes(r.createdAt, r.passedAt)} phút</span> : ""}</td>
+                    <td>{k ? (k <= BONUS_TOP ? <span className="ckd-status bonus">+1 · thứ {k}</span> : <span className="ckd-status doing">thứ {k}</span>) : ""}</td>
+                    <td>{r ? <button type="button" className={`ckd-mini ${arm === r.learnerId ? "danger" : ""}`} onClick={() => reset(r.learnerId)}>{arm === r.learnerId ? "Bấm lần nữa để xoá" : "Xoá"}</button> : null}</td>
+                  </tr>
+                );
+              })}
+              {current !== OTHER && !roll.length ? <tr><td colSpan={total + 9} className="ckd-empty">Chưa có danh sách lớp {current}. Nhập ở trang Học sinh.</td></tr> : null}
             </tbody>
           </table>
         </div>
-        <p className="ckd-key"><span className="cell ok">✓</span> đúng ngay · <span className="cell retry">½</span> sửa rồi đúng · <span className="cell bad">✗</span> xem đáp án · <span className="cell try">…</span> đang làm. Điểm gửi Canvas = điểm cao nhất (0–100); trạng thái “passed” khi đúng hết.</p>
+        <p className="ckd-key"><span className="cell ok">✓</span> đúng ngay · <span className="cell retry">½</span> sửa rồi đúng · <span className="cell bad">✗</span> xem đáp án · <span className="cell try">…</span> đang làm. “Đang làm” có chấm xanh: em vừa trả lời trong 3 phút qua. +1 cho {BONUS_TOP} bạn đầu tiên trong lớp đúng hết cả {total} câu (tính theo lúc đúng hết; “Đúng hết sau” là số phút từ lúc mở đề 1). Xoá kết quả một em thì thứ tự các bạn sau được tính lại.</p>
         {rows.length ? (
           <button type="button" className={`ck-btn ${arm === "*" ? "danger" : ""}`} onClick={() => reset()}>
-            {arm === "*" ? `Bấm lần nữa để xoá toàn bộ kết quả module ${mod.order}` : "Xoá toàn bộ kết quả module này"}
+            {arm === "*" ? `Bấm lần nữa để xoá kết quả module ${mod.order} của MỌI lớp` : "Xoá toàn bộ kết quả module này (mọi lớp)"}
           </button>
         ) : null}
       </section>

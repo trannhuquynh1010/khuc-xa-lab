@@ -279,6 +279,15 @@
 .ckd-status.ready { background: #bff0c8; }
 .ckd-status.help { background: #ffc8c0; }
 .ckd-status.doing { background: #eee; }
+.ckd-status.none { background: transparent; color: var(--muted); font-weight: 600; }
+.ckd-status.review { background: #ffe2b8; }
+.ckd-status.bonus { background: #ffd84a; }
+.ckd-status.live { background: #dbeaff; }
+.ckd-status.live::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; background: #18a957; animation: ckd-pulse 1.4s ease-in-out infinite; vertical-align: 1px; }
+@keyframes ckd-pulse { 50% { opacity: .25; } }
+.ckd-roll td:nth-child(3) { text-align: left; }
+.ckd-absent td { color: var(--muted); }
+.ckd-notice { margin: 4px 0 8px; padding: 8px 12px; border-radius: 12px; background: #e6f9ea; font-weight: 700; font-size: .85rem; }
 .ckd-empty { color: var(--muted); padding: 20px !important; }
 .ckd-key { margin: 0; font-size: .74rem; color: var(--muted); font-weight: 600; }
 

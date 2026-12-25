@@ -124,6 +124,24 @@ export async function addPoint(year: string, className: string, week: number, co
 }
 
 /** Đổi 20 điểm thành 1 điểm chính thức; trả về null nếu chưa đủ điểm hoặc đã đổi tối đa. */
+/** +delta cho các em chưa có lượt điểm cùng lí do (bấm lại không cộng trùng). Trả về số em vừa được cộng. */
+export async function addPointOnce(year: string, className: string, week: number, codes: string[], delta: number, reason: string) {
+  await ensureTables();
+  if (!codes.length) return 0;
+  if (!(await onRoster(year, className, codes))) throw new Error("not-on-roster");
+  const rows = await getSql()`
+    INSERT INTO cn_points (id, school_year, class_name, student_code, week, delta, reason, kind)
+    SELECT gen_random_uuid()::text, ${year}, ${className}, code, ${week}, ${delta}, ${reason}, 'award'
+    FROM UNNEST(${codes}::text[]) AS code
+    WHERE NOT EXISTS (
+      SELECT 1 FROM cn_points p
+      WHERE p.school_year = ${year} AND p.class_name = ${className} AND p.student_code = code AND p.reason = ${reason}
+    )
+    RETURNING student_code
+  `;
+  return rows.length;
+}
+
 export async function redeemPoint(year: string, className: string, week: number, code: string): Promise<CbPoint | null> {
   await ensureTables();
   const id = randomUUID();

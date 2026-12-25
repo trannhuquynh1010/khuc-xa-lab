@@ -54,6 +54,7 @@ export type Cn8ResultRow = {
   complete: boolean;
   best: number;
   passedAt: string | null;
+  createdAt: string;
   updatedAt: string;
 };
 
@@ -68,6 +69,7 @@ function toRow(r: Record<string, unknown>): Cn8ResultRow {
     complete: r.complete === true,
     best: Number(r.best),
     passedAt: r.passed_at ? new Date(String(r.passed_at)).toISOString() : null,
+    createdAt: new Date(String(r.created_at)).toISOString(),
     updatedAt: new Date(String(r.updated_at)).toISOString(),
   };
 }

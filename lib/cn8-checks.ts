@@ -340,3 +340,30 @@ export function normalizeClassName(v: unknown): string | null {
 export function isRollNumber(v: unknown): v is number {
   return typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 60;
 }
+
+/* ---------- điểm cộng: 10 bạn đầu tiên trong lớp đúng hết ---------- */
+
+export const BONUS_TOP = 10;
+
+/**
+ * Thứ hạng trong lớp theo thời điểm đúng hết lần đầu (sớm nhất = 1).
+ * Xếp theo thời điểm chứ không theo số phút làm bài, để bạn đã được +1
+ * không bị bạn làm sau đẩy ra khỏi top 10.
+ */
+export function rankPassed(rows: { learnerId: string; className: string | null; passedAt: string | null }[]) {
+  const byClass = new Map<string, { id: string; at: string }[]>();
+  for (const r of rows) {
+    if (!r.className || !r.passedAt) continue;
+    byClass.set(r.className, [...(byClass.get(r.className) ?? []), { id: r.learnerId, at: r.passedAt }]);
+  }
+  const rank = new Map<string, number>();
+  for (const list of byClass.values()) {
+    list.sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id));
+    list.forEach((x, i) => rank.set(x.id, i + 1));
+  }
+  return rank;
+}
+
+export function bonusReason(order: number) {
+  return `Top ${BONUS_TOP} Kiểm tra nhanh ${order}`;
+}
