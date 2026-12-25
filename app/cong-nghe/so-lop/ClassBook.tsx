@@ -306,8 +306,7 @@ function LessonPanel(props: {
           </button>
         ) : null}
         <p className="ckd-key">
-          Bấm “Cả lớp có mặt” rồi chỉnh các em trễ/vắng. Nút điểm:
-          {POINT_PRESETS.map((p) => ` ${signed(p.delta)} ${p.reason};`)} “±” để nhập số điểm và lí do khác. Bấm tên để xem toàn bộ lịch sử.
+          Bấm “Cả lớp có mặt” rồi chỉnh các em trễ/vắng. Bấm +1, +2, −1, −2 để cộng/trừ điểm; “±” để nhập số điểm khác. Bấm tên để xem toàn bộ lịch sử.
         </p>
       </div>
 
