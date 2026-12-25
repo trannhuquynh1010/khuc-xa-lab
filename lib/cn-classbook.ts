@@ -78,8 +78,8 @@ export const POINT_PRESETS = [
   { delta: -2, reason: "Thiếu chuẩn bị / chưa hoàn thành" },
 ] as const;
 
-/** 20 điểm tích cực đổi được 1 điểm chính thức, tối đa 2 lần mỗi học kì. */
-export const REDEEM_COST = 20;
+/** 10 điểm tích cực đổi được 1 điểm chính thức, tối đa 2 lần mỗi học kì. */
+export const REDEEM_COST = 10;
 export const REDEEM_MAX = 2;
 export const REDEEM_REASON = "Quy đổi thành 1 điểm chính thức";
 
@@ -111,9 +111,9 @@ export function canRedeem(s: PointSummary) {
 }
 
 export function milestone(balance: number) {
-  if (balance >= 20) return { icon: "🏆", label: "Đạt mốc", tone: "gold" };
-  if (balance >= 15) return { icon: "⭐", label: "Sắp đạt mốc", tone: "star" };
-  if (balance >= 5) return { icon: "🌿", label: "Đang tiến bộ", tone: "grow" };
+  if (balance >= REDEEM_COST) return { icon: "🏆", label: "Đạt mốc", tone: "gold" };
+  if (balance >= 8) return { icon: "⭐", label: "Sắp đạt mốc", tone: "star" };
+  if (balance >= 4) return { icon: "🌿", label: "Đang tiến bộ", tone: "grow" };
   if (balance > 0) return { icon: "🌱", label: "Đang tích lũy", tone: "seed" };
   if (balance === 0) return { icon: "", label: "Khởi động", tone: "zero" };
   return { icon: "", label: "Cần cải thiện", tone: "low" };

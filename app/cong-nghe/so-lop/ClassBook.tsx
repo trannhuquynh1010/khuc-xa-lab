@@ -516,7 +516,7 @@ function PointsPanel({ className, students, summaries, redeem, openStudent }: { 
         <button type="button" className="ck-btn ckd-time" onClick={exportCsv}>⬇ Tải file Excel (CSV)</button>
       </div>
       <p className="ckd-key">
-        Mốc: 1–4 🌱 đang tích lũy · 5–14 🌿 đang tiến bộ · 15–19 ⭐ sắp đạt mốc · 20 🏆 đổi được 1 điểm chính thức (tối đa {REDEEM_MAX} lần/HK). Bấm tên để xem lịch sử.
+        Mốc: 1–3 🌱 đang tích lũy · 4–7 🌿 đang tiến bộ · 8–9 ⭐ sắp đạt mốc · {REDEEM_COST} 🏆 đổi được 1 điểm chính thức (tối đa {REDEEM_MAX} lần/HK). Bấm tên để xem lịch sử.
       </p>
       <div className="ckd-table-wrap">
         <table className="ckd-table">
@@ -527,7 +527,7 @@ function PointsPanel({ className, students, summaries, redeem, openStudent }: { 
               <th>Cộng</th>
               <th>Trừ</th>
               <th>Hiện có</th>
-              <th className="cb-left">Tiến độ 0–20</th>
+              <th className="cb-left">Tiến độ 0–{REDEEM_COST}</th>
               <th>Đã đổi</th>
               <th />
             </tr>
@@ -544,7 +544,7 @@ function PointsPanel({ className, students, summaries, redeem, openStudent }: { 
                   <td className="minus">{sum.minus || ""}</td>
                   <td><b>{sum.balance}</b></td>
                   <td className="cb-left">
-                    <span className="cb-prog"><span className={m.tone} style={{ width: `${Math.min(Math.max(sum.balance, 0), 20) * 5}%` }} /></span>
+                    <span className="cb-prog"><span className={m.tone} style={{ width: `${(Math.min(Math.max(sum.balance, 0), REDEEM_COST) / REDEEM_COST) * 100}%` }} /></span>
                     <small> {m.icon} {m.label}</small>
                   </td>
                   <td>{sum.redeemed ? `${sum.redeemed} điểm` : ""}</td>
@@ -579,7 +579,7 @@ function BoardPanel({ className, subject, students, summaries }: { className: st
   const bal = (c: string) => summaries.get(c)?.balance ?? 0;
   const ranked = [...students].sort((a, b) => bal(b.code) - bal(a.code) || a.stt - b.stt);
   const top = ranked.filter((s) => bal(s.code) > 0).slice(0, 5);
-  const earned = students.reduce((n, s) => n + (summaries.get(s.code)?.redeemed ?? 0) + (bal(s.code) >= 20 ? 1 : 0), 0);
+  const earned = students.reduce((n, s) => n + (summaries.get(s.code)?.redeemed ?? 0) + (bal(s.code) >= REDEEM_COST ? 1 : 0), 0);
   const positive = students.filter((s) => bal(s.code) > 0).length;
   const total = students.reduce((n, s) => n + Math.max(bal(s.code), 0), 0);
 
@@ -595,7 +595,7 @@ function BoardPanel({ className, subject, students, summaries }: { className: st
       <div className="ckd-kpis">
         <div className="cb-kpi"><b>{students.length}</b><span>Học sinh</span></div>
         <div className="cb-kpi"><b>{positive}</b><span>Đang có điểm tích lũy</span></div>
-        <div className="cb-kpi"><b>{earned}</b><span>Lượt đạt mốc 20</span></div>
+        <div className="cb-kpi"><b>{earned}</b><span>Lượt đạt mốc {REDEEM_COST}</span></div>
         <div className="cb-kpi"><b>{total}</b><span>Điểm tích cực của lớp</span></div>
       </div>
       {top.length ? (
@@ -617,8 +617,8 @@ function BoardPanel({ className, subject, students, summaries }: { className: st
           return (
             <div key={s.code} className="cb-tile">
               <span className="cb-tile-name">{names.get(s.code)}{red ? <em> {"🏅".repeat(red)}</em> : null}</span>
-              <span className="cb-prog"><span className={m.tone} style={{ width: `${Math.min(Math.max(b, 0), 20) * 5}%` }} /></span>
-              <small>{m.icon} {Math.max(b, 0)}/20</small>
+              <span className="cb-prog"><span className={m.tone} style={{ width: `${(Math.min(Math.max(b, 0), REDEEM_COST) / REDEEM_COST) * 100}%` }} /></span>
+              <small>{m.icon} {Math.max(b, 0)}/{REDEEM_COST}</small>
             </div>
           );
         })}

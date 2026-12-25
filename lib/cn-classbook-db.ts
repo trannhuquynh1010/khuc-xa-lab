@@ -123,7 +123,7 @@ export async function addPoint(year: string, className: string, week: number, co
   return { id, week, code, delta, reason, kind: "award", createdAt: new Date(rows[0].created_at as string).toISOString() };
 }
 
-/** Đổi 20 điểm thành 1 điểm chính thức; trả về null nếu chưa đủ điểm hoặc đã đổi tối đa. */
+/** Đổi REDEEM_COST (10) điểm thành 1 điểm chính thức; trả về null nếu chưa đủ điểm hoặc đã đổi tối đa. */
 /** +delta cho các em chưa có lượt điểm cùng lí do (bấm lại không cộng trùng). Trả về số em vừa được cộng. */
 export async function addPointOnce(year: string, className: string, week: number, codes: string[], delta: number, reason: string) {
   await ensureTables();
