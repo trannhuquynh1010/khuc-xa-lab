@@ -71,11 +71,10 @@ export function isAttendStatus(value: unknown): value is AttendStatus {
 // ---------- Điểm tích cực (theo file Phys_9H04) ----------
 
 export const POINT_PRESETS = [
-  { delta: 1, reason: "Hoàn thành tốt nhiệm vụ" },
-  { delta: 1, reason: "Phát biểu / hỗ trợ nhóm" },
-  { delta: 2, reason: "Sản phẩm nổi bật" },
-  { delta: -1, reason: "Nhắc nhở" },
-  { delta: -2, reason: "Thiếu chuẩn bị / chưa hoàn thành" },
+  { delta: 1, reason: "Điểm cộng" },
+  { delta: 2, reason: "Điểm cộng" },
+  { delta: -1, reason: "Điểm trừ" },
+  { delta: -2, reason: "Điểm trừ" },
 ] as const;
 
 /** 10 điểm tích cực quy ra 1 điểm chính thức. Cô tự nhập số điểm đem đổi (không cần đủ 10). */

@@ -33,13 +33,6 @@ const TABS: { key: Tab; label: string }[] = [
   { key: "roster", label: "Danh sách lớp" },
 ];
 
-const SHORT: Record<string, string> = {
-  "Hoàn thành tốt nhiệm vụ": "Nhiệm vụ",
-  "Phát biểu / hỗ trợ nhóm": "Phát biểu",
-  "Sản phẩm nổi bật": "Sản phẩm",
-  "Nhắc nhở": "Nhắc nhở",
-  "Thiếu chuẩn bị / chưa hoàn thành": "Thiếu chuẩn bị",
-};
 
 function signed(n: number) {
   return n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0";
@@ -344,17 +337,17 @@ function LessonPanel(props: {
               </div>
               <div className="cb-pts" role="group" aria-label={`Điểm ${s.name}`}>
                 {POINT_PRESETS.map((p) => (
-                  <button key={p.reason} type="button" className={`cb-pt ${p.delta > 0 ? "plus" : "minus"}`} title={p.reason} onClick={() => givePoint(s.code, p.delta, p.reason)}>
-                    {signed(p.delta)} <small>{SHORT[p.reason]}</small>
+                  <button key={p.delta} type="button" className={`cb-pt ${p.delta > 0 ? "plus" : "minus"}`} title={p.reason} onClick={() => givePoint(s.code, p.delta, p.reason)}>
+                    {signed(p.delta)}
                   </button>
                 ))}
-                <button type="button" className="cb-pt other" title="Số điểm và lí do khác" onClick={() => setCustom(custom?.code === s.code ? null : { code: s.code, delta: "1", reason: "" })}>±</button>
+                <button type="button" className="cb-pt other" title="Số điểm khác" onClick={() => setCustom(custom?.code === s.code ? null : { code: s.code, delta: "3", reason: "" })}>±</button>
               </div>
               {todays.length ? (
                 <div className="cb-today">
                   {todays.map((p) => (
                     <button key={p.id} type="button" className={`cb-chip ${p.delta > 0 ? "plus" : "minus"}`} title="Bấm để xoá lượt này" onClick={() => removePoint(p)}>
-                      {signed(p.delta)} {SHORT[p.reason] ?? p.reason} <span aria-hidden="true">×</span>
+                      {signed(p.delta)} <span aria-hidden="true">×</span>
                     </button>
                   ))}
                 </div>
@@ -366,12 +359,11 @@ function LessonPanel(props: {
                     e.preventDefault();
                     const d = Number(custom.delta);
                     if (!Number.isInteger(d) || d === 0 || Math.abs(d) > 10) return;
-                    givePoint(s.code, d, custom.reason.trim() || (d > 0 ? "Điểm cộng" : "Điểm trừ"));
+                    givePoint(s.code, d, d > 0 ? "Điểm cộng" : "Điểm trừ");
                     setCustom(null);
                   }}
                 >
-                  <label>Điểm<input type="number" min={-10} max={10} step={1} value={custom.delta} onChange={(e) => setCustom({ ...custom, delta: e.target.value })} /></label>
-                  <label className="grow">Lí do<input type="text" maxLength={120} value={custom.reason} placeholder="VD: Trả lời câu hỏi khó" onChange={(e) => setCustom({ ...custom, reason: e.target.value })} autoFocus /></label>
+                  <label>Điểm<input type="number" min={-10} max={10} step={1} value={custom.delta} autoFocus onChange={(e) => setCustom({ ...custom, delta: e.target.value })} /></label>
                   <button type="submit" className="ck-btn primary">Ghi</button>
                 </form>
               ) : null}
