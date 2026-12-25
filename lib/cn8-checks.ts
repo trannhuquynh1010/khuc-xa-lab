@@ -183,10 +183,56 @@ export function alignDrawn(q: GridQ, drawn: DrawnSeg[]): DrawnSeg[] {
   return drawn.map(([x1, y1, x2, y2, k]) => [x1 + dx, y1 + dy, x2 + dx, y2 + dy, k]);
 }
 
+/**
+ * Hai nét vẽ chồng lên nhau thì nét "mạnh" hơn được tính – cũng là nét học sinh
+ * nhìn thấy trên lưới (vẽ sau cùng, đè lên trên): liền đậm > nét đứt > gạch chấm > liền mảnh.
+ */
+export const GRID_RANK: Record<GridStyle, number> = { thin: 0, center: 1, hidden: 2, thick: 3 };
+
+/**
+ * Những gì hiện trên lưới: mỗi ô cạnh chỉ một nét (nét mạnh nhất), gộp lại thành
+ * các đoạn liền nhau để nét đứt / gạch chấm vẫn đều. Đây cũng là nét được chấm.
+ */
+export function visibleSegs(drawn: DrawnSeg[]): DrawnSeg[] {
+  const best = new Map<string, GridStyle>();
+  for (const [x1, y1, x2, y2, k] of drawn) {
+    for (const u of unitsOf([x1, y1], [x2, y2])) {
+      const had = best.get(u);
+      if (!had || GRID_RANK[k] > GRID_RANK[had]) best.set(u, k);
+    }
+  }
+  const lines = new Map<string, number[]>();
+  for (const [u, k] of best) {
+    const [a, b] = u.slice(1).split(",").map(Number);
+    const key = u[0] === "h" ? `h|${b}|${k}` : `v|${a}|${k}`;
+    lines.set(key, [...(lines.get(key) ?? []), u[0] === "h" ? a : b]);
+  }
+  const out: DrawnSeg[] = [];
+  for (const [key, list] of lines) {
+    const [dir, fixedS, k] = key.split("|");
+    const fixed = Number(fixedS);
+    list.sort((p, q) => p - q);
+    let from = list[0], prev = list[0];
+    const push = (s: number, e: number) => out.push(dir === "h" ? [s, fixed, e + 1, fixed, k as GridStyle] : [fixed, s, fixed, e + 1, k as GridStyle]);
+    for (const n of list.slice(1)) {
+      if (n === prev + 1) { prev = n; continue; }
+      push(from, prev);
+      from = prev = n;
+    }
+    push(from, prev);
+  }
+  return out;
+}
+
 export function gradeGrid(q: GridQ, drawnRaw: DrawnSeg[]): GridVerdict {
   const drawn = alignDrawn(q, drawnRaw);
   const student = new Map<string, GridStyle>();
-  for (const [x1, y1, x2, y2, k] of drawn) for (const u of unitsOf([x1, y1], [x2, y2])) student.set(u, k);
+  for (const [x1, y1, x2, y2, k] of drawn) {
+    for (const u of unitsOf([x1, y1], [x2, y2])) {
+      const had = student.get(u);
+      if (!had || GRID_RANK[k] > GRID_RANK[had]) student.set(u, k);
+    }
+  }
   const req = new Map<string, GridStyle>();
   const opt = new Map<string, GridStyle>();
   const guideUnits = new Set<string>();

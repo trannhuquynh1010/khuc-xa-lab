@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type PointerEvent } from "react";
-import { GRID_STYLE_LABEL, alignDrawn, type DrawnSeg, type GridQ, type GridSeg, type GridStyle } from "@/lib/cn8-checks";
+import { GRID_RANK, GRID_STYLE_LABEL, alignDrawn, visibleSegs, type DrawnSeg, type GridQ, type GridSeg, type GridStyle } from "@/lib/cn8-checks";
 
 // Lưới vẽ: chọn loại nét, bấm điểm đầu rồi điểm cuối để kẻ (tự nắn thẳng ngang/đứng).
 // Sau mỗi đoạn, điểm cuối thành điểm đầu của đoạn tiếp theo; bấm lại điểm đang chọn để dừng.
@@ -58,12 +58,15 @@ export default function GridSketch({ q, value, onChange, disabled, showExpected 
     const g = toGrid(e);
     if (!g) return;
     if (tool === "erase") {
-      let best = -1, bestD = 0.45;
-      value.forEach(([x1, y1, x2, y2], i) => {
+      // Tẩy nét đang nhìn thấy (nét mạnh nhất) trước; nét bị che bên dưới sẽ lộ ra.
+      let best = -1, bestD = 0.45, bestRank = -1;
+      value.forEach(([x1, y1, x2, y2, k], i) => {
         const [lx, hx] = [Math.min(x1, x2), Math.max(x1, x2)], [ly, hy] = [Math.min(y1, y2), Math.max(y1, y2)];
         const cx = Math.max(lx, Math.min(hx, g.fx)), cy = Math.max(ly, Math.min(hy, g.fy));
         const d = Math.hypot(g.fx - cx, g.fy - cy);
-        if (d < bestD) { bestD = d; best = i; }
+        if (d >= 0.45) return;
+        const rank = GRID_RANK[k];
+        if (rank > bestRank || (rank === bestRank && d < bestD)) { bestRank = rank; bestD = d; best = i; }
       });
       if (best >= 0) onChange(value.filter((_, i) => i !== best));
       return;
@@ -116,7 +119,8 @@ export default function GridSketch({ q, value, onChange, disabled, showExpected 
         {dots}
         <g className="ck-guide">{(q.guide ?? []).map((s: GridSeg, i) => segLine(`g${i}`, s.a[0], s.a[1], s.b[0], s.b[1], s.k, q.rows))}</g>
         {showExpected ? <g className="ck-expected">{q.expect.map((s, i) => segLine(`e${i}`, s.a[0] + sx, s.a[1] + sy, s.b[0] + sx, s.b[1] + sy, s.k, q.rows))}</g> : null}
-        <g className="ck-drawn">{value.map(([x1, y1, x2, y2, k], i) => segLine(i, x1, y1, x2, y2, k, q.rows))}</g>
+        {/* Chỗ chồng nét chỉ hiện nét mạnh nhất – đúng nét được chấm. */}
+        <g className="ck-drawn">{visibleSegs(value).map(([x1, y1, x2, y2, k], i) => segLine(i, x1, y1, x2, y2, k, q.rows))}</g>
         {start && hover && tool !== "erase" ? <g className="ck-preview">{segLine("p", start[0], start[1], hover[0], hover[1], tool, q.rows)}</g> : null}
         {start ? <circle cx={M + start[0] * CELL} cy={M + (q.rows - start[1]) * CELL} r={5} className="ck-start" /> : null}
       </svg>

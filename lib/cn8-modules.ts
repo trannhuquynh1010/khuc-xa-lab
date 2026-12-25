@@ -934,7 +934,7 @@ const m4: Slot[] = [
     id: "dung-sai", type: "tf", skill: "Phiếu đo và bản vẽ mặt bằng", about: "Đúng / sai nhanh về phiếu đo, mặt bằng",
     make: (r) => {
       const bank = [
-        { s: "Hình vẽ trên phiếu đo là hình vẽ tay, không theo tỉ lệ.", ok: true },
+        { s: "Hình phòng trên phiếu đo chỉ là hình phác vẽ tay, không đúng tỉ lệ; kích thước phải đọc ở các con số ghi trên phiếu.", ok: true },
         { s: "Có thể đo trên hình vẽ tay của phiếu đo rồi nhân 50 để ra kích thước thật.", ok: false },
         { s: "Trên bản vẽ 1:50, con số kích thước ghi là kích thước thật (mm).", ok: true },
         { s: "Trên bản vẽ 1:50, chiều dài thật 3400 mm được ghi là 68.", ok: false },
