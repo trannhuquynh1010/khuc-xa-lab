@@ -192,15 +192,20 @@ const LINE_K: LineK[] = ["thick", "thin", "hidden", "center"];
 
 const m1: Slot[] = [
   {
-    id: "kho-giay", type: "hotspot", skill: "Khổ giấy, khung bản vẽ, khung tên", about: "Bấm vào vị trí khung tên / lề 20 mm trên tờ A4",
+    id: "kho-giay", type: "hotspot", skill: "Khổ giấy, khung bản vẽ, khung tên", about: "Bấm vào vị trí khung tên / lề vẽ sai trên tờ A4",
     make: (r) => {
       const land = r() < 0.5;
       const [PW, PH] = land ? [297, 210] : [210, 297];
       const s = 0.5;
       const els: FigEl[] = [R(0, 0, PW * s, PH * s, "thin")];
-      const fx = 20 * s, fy = 10 * s, fw = (PW - 30) * s, fh = (PH - 20) * s;
-      els.push(R(fx, fy, fw, fh, "thick"));
       const askName = r() < 0.5;
+      // Lề 10 mm cả bốn phía. Câu hỏi lề: một lề bị vẽ sai (rộng gấp đôi hoặc hẹp một nửa).
+      const sides = ["trai", "phai", "tren", "duoi"] as const;
+      const wrong = askName ? null : sides[ri(r, 0, 3)];
+      const wrongMm = r() < 0.5 ? 20 : 5;
+      const mg = (side: (typeof sides)[number]) => (side === wrong ? wrongMm : 10) * s;
+      const fx = mg("trai"), fy = mg("duoi"), fw = PW * s - fx - mg("phai"), fh = PH * s - fy - mg("tren");
+      els.push(R(fx, fy, fw, fh, "thick"));
       let answer: string[];
       if (askName) {
         const kw = 70, kh = 16;
@@ -214,15 +219,15 @@ const m1: Slot[] = [
           { t: "poly", pts: [[0, PH * s], [fx, fy + fh], [fx + fw, fy + fh], [PW * s, PH * s]], closed: true, k: "none", fill: "#f2efe6", hit: "tren" },
           { t: "poly", pts: [[0, 0], [fx, fy], [fx + fw, fy], [PW * s, 0]], closed: true, k: "none", fill: "#f2efe6", hit: "duoi" },
         );
-        answer = ["trai"];
+        answer = [wrong!];
       }
       return {
         type: "hotspot", spot: fig([-4, -4, PW * s + 4, PH * s + 4], els, land ? 420 : 300), answer,
         prompt: askName
           ? `Tờ giấy A4 đặt ${land ? "nằm ngang" : "đứng"}, đã kẻ khung bản vẽ. Bấm vào ô là vị trí ĐÚNG của khung tên.`
-          : `Tờ giấy A4 đặt ${land ? "nằm ngang" : "đứng"}, đã kẻ khung bản vẽ. Bấm vào phần lề RỘNG 20 mm.`,
-        hint: askName ? "Khung tên nằm sát một góc phía dưới của khung bản vẽ." : "Lề này rộng hơn để còn chỗ đóng ghim tập bản vẽ.",
-        explain: askName ? "Khung tên (140 × 32 mm) đặt ở góc phải phía dưới khung bản vẽ – dù giấy đặt đứng hay nằm ngang." : "Lề trái rộng 20 mm (để đóng ghim), các lề còn lại 10 mm.",
+          : `Tờ giấy A4 đặt ${land ? "nằm ngang" : "đứng"}, đã kẻ khung bản vẽ. Theo quy định, khung bản vẽ cách mép giấy 10 mm ở cả bốn phía. Có MỘT lề bị vẽ sai – bấm vào lề đó.`,
+        hint: askName ? "Khung tên nằm sát một góc phía dưới của khung bản vẽ." : "So bốn khoảng trống giữa mép giấy và khung bản vẽ: ba lề bằng nhau, một lề khác hẳn.",
+        explain: askName ? "Khung tên (140 × 32 mm) đặt ở góc phải phía dưới khung bản vẽ – dù giấy đặt đứng hay nằm ngang." : `Lề ${({ trai: "trái", phai: "phải", tren: "trên", duoi: "dưới" } as const)[wrong!]} đang ${wrongMm} mm (${wrongMm > 10 ? "rộng" : "hẹp"} quá). Khung bản vẽ phải cách đều mép giấy 10 mm ở cả bốn lề.`,
       };
     },
   },
@@ -231,12 +236,12 @@ const m1: Slot[] = [
     make: (r) => {
       const land = r() < 0.5, askW = r() < 0.5;
       const [PW, PH] = land ? [297, 210] : [210, 297];
-      const ans = askW ? PW - 30 : PH - 20;
+      const ans = askW ? PW - 20 : PH - 20;
       return {
         type: "number", answer: ans, unit: "mm",
-        prompt: `Giấy A4 (210 × 297 mm) đặt ${land ? "NẰM NGANG" : "ĐỨNG"}. Lề trái 20 mm, các lề còn lại 10 mm. Khung bản vẽ ${askW ? "RỘNG (theo chiều ngang)" : "CAO (theo chiều đứng)"} bao nhiêu mm?`,
+        prompt: `Giấy A4 (210 × 297 mm) đặt ${land ? "NẰM NGANG" : "ĐỨNG"}. Khung bản vẽ cách mép giấy 10 mm ở cả bốn lề. Khung bản vẽ ${askW ? "RỘNG (theo chiều ngang)" : "CAO (theo chiều đứng)"} bao nhiêu mm?`,
         hint: askW ? "Chiều ngang tờ giấy trừ lề trái và lề phải." : "Chiều đứng tờ giấy trừ lề trên và lề dưới.",
-        explain: askW ? `${PW} − 20 − 10 = ${ans} mm.` : `${PH} − 10 − 10 = ${ans} mm.`,
+        explain: askW ? `${PW} − 10 − 10 = ${ans} mm.` : `${PH} − 10 − 10 = ${ans} mm.`,
       };
     },
   },
