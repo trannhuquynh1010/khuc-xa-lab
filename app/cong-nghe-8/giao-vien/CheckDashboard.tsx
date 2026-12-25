@@ -20,6 +20,8 @@ function statusOf(mod: CheckModule, row: Row | undefined, now: number) {
   const active = now - Date.parse(row.updatedAt) < ACTIVE_MS;
   if (row.passedAt) return { text: active && !sum.complete ? `✓ Đúng hết · đang luyện đề ${row.attempt}` : "✓ Đúng hết", tone: "ready" };
   if (sum.complete) return { text: `Xong đề ${row.attempt} · ${row.score} điểm`, tone: "review" };
+  // Đề dở dang được chốt khi cô thu bài.
+  if (row.complete) return { text: `Đã thu đề ${row.attempt} · ${row.score} điểm`, tone: "review" };
   if (!sum.answered) return { text: `${active ? "Mới mở" : "Đã mở"} đề ${row.attempt}`, tone: active ? "doing live" : "doing" };
   return { text: `Đang làm đề ${row.attempt} · ${sum.solved}/${sum.total} câu${active ? "" : " · tạm dừng"}`, tone: active ? "doing live" : "doing" };
 }
