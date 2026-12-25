@@ -10,15 +10,18 @@ export const metadata: Metadata = {
 };
 
 // Each quick check is its own lesson, opened and closed separately.
+// Kiểm tra nhanh 1 (khổ giấy, nét vẽ) học trước, rồi mới đến mô phỏng hình chiếu.
+const checkCards = checkModules.map((mod) => ({
+  key: `cn8-${mod.key}`,
+  href: `/cong-nghe-8/kiem-tra-nhanh/${mod.key}`,
+  symbol: String(mod.order),
+  title: `Kiểm tra nhanh ${mod.order}: ${mod.title}`,
+  text: `Làm trước ${mod.practice}. ${mod.slots.length} câu, khoảng ${mod.minutes} phút, mỗi lần một đề khác. Đúng hết được điểm cộng.`,
+}));
 const cards = [
+  checkCards[0],
   { key: "cn8-hinh-chieu", href: "/cong-nghe-8/hinh-chieu", symbol: "◳", title: "Hình chiếu vuông góc 3D", text: "Xoay vật thể, chiếu lên 3 mặt phẳng, mở ra thành bản vẽ. Có chế độ nhìn xuyên để thấy cạnh khuất." },
-  ...checkModules.map((mod) => ({
-    key: `cn8-${mod.key}`,
-    href: `/cong-nghe-8/kiem-tra-nhanh/${mod.key}`,
-    symbol: String(mod.order),
-    title: `Kiểm tra nhanh ${mod.order}: ${mod.title}`,
-    text: `Làm trước ${mod.practice}. ${mod.slots.length} câu, khoảng ${mod.minutes} phút, mỗi lần một đề khác. Đúng hết được điểm cộng.`,
-  })),
+  ...checkCards.slice(1),
 ];
 
 export default function TechnologyHome() {
