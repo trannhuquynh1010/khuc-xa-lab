@@ -305,7 +305,7 @@ function LessonPanel(props: {
           </button>
         ) : null}
         <p className="ckd-key">
-          Bấm “Cả lớp có mặt” rồi chỉnh các em vắng/muộn. Nút điểm:
+          Bấm “Cả lớp có mặt” rồi chỉnh các em trễ/vắng. Nút điểm:
           {POINT_PRESETS.map((p) => ` ${signed(p.delta)} ${p.reason};`)} “±” để nhập số điểm và lí do khác. Bấm tên để xem toàn bộ lịch sử.
         </p>
       </div>
@@ -318,7 +318,7 @@ function LessonPanel(props: {
           const todays = (pointsBy.get(s.code) ?? []).filter((p) => p.week === week);
           const isOpen = open === s.code;
           return (
-            <li key={s.code} className={`cb-row${st === "E" || st === "A" ? " away" : ""}${isOpen ? " open" : ""}`}>
+            <li key={s.code} className={`cb-row${st === "A" ? " away" : ""}${isOpen ? " open" : ""}`}>
               <span className="cb-stt">{s.stt}</span>
               <button type="button" className="cb-name" onClick={() => setOpen(isOpen ? null : s.code)} aria-expanded={isOpen}>
                 <strong>{s.name}</strong>
@@ -330,7 +330,7 @@ function LessonPanel(props: {
               <div className="cb-att" role="group" aria-label={`Điểm danh ${s.name}`}>
                 {ATTEND_ORDER.map((k) => (
                   <button key={k} type="button" className={`cb-att-btn ${ATTEND[k].tone}${st === k ? " on" : ""}`} aria-pressed={st === k} title={ATTEND[k].label} onClick={() => setStatus([s.code], st === k ? null : k)}>
-                    {k === "P" ? "Có mặt" : k === "L" ? "Muộn" : k === "E" ? "Phép" : "K.phép"}
+                    {k === "P" ? "Có mặt" : k === "L" ? "Trễ" : "Vắng"}
                   </button>
                 ))}
               </div>
@@ -418,7 +418,7 @@ function AttendPanel({ className, subject, students, attendMap, setStatus }: { c
   const exportCsv = () => {
     downloadCsv(`DiemDanh_${className}_HK2.csv`, [
       [`ĐIỂM DANH ${subject.toUpperCase()} – LỚP ${className} – HỌC KÌ II`],
-      ["STT", "Họ và tên", ...CB_WEEKS.map((w) => `T${w} (${weekRange(w).from})`), "Có mặt", "Muộn", "Vắng P", "Vắng K"],
+      ["STT", "Họ và tên", ...CB_WEEKS.map((w) => `T${w} (${weekRange(w).from})`), "Có mặt", "Trễ", "Vắng"],
       ...students.map((s) => [
         s.stt,
         s.name,
@@ -428,11 +428,10 @@ function AttendPanel({ className, subject, students, attendMap, setStatus }: { c
         }),
         count(s.code, "P"),
         count(s.code, "L"),
-        count(s.code, "E"),
         count(s.code, "A"),
       ]),
       [],
-      ["Kí hiệu: ✓ có mặt, M đi muộn, P vắng có phép, K vắng không phép"],
+      ["Kí hiệu: ✓ có mặt, T trễ, V vắng"],
     ]);
   };
 
@@ -442,7 +441,7 @@ function AttendPanel({ className, subject, students, attendMap, setStatus }: { c
         <h2 className="ckd-h">Điểm danh {className}: đã điểm danh {held.length}/{CB_WEEKS.length} buổi</h2>
         <button type="button" className="ck-btn ckd-time" onClick={exportCsv}>⬇ Tải file Excel (CSV)</button>
       </div>
-      <p className="ckd-key">Bấm vào ô để đổi: trống → ✓ có mặt → M muộn → P vắng có phép → K vắng không phép → trống.</p>
+      <p className="ckd-key">Bấm vào ô để đổi: trống → ✓ có mặt → T trễ → V vắng → trống.</p>
       <div className="ckd-table-wrap">
         <table className="ckd-table cb-grid">
           <thead>
@@ -452,9 +451,8 @@ function AttendPanel({ className, subject, students, attendMap, setStatus }: { c
               {CB_WEEKS.map((w) => (
                 <th key={w} title={`${weekRange(w).from}–${weekRange(w).to}`}>T{w}</th>
               ))}
-              <th>Muộn</th>
-              <th>P</th>
-              <th>K</th>
+              <th>Trễ</th>
+              <th>Vắng</th>
             </tr>
           </thead>
           <tbody>
@@ -473,7 +471,6 @@ function AttendPanel({ className, subject, students, attendMap, setStatus }: { c
                   );
                 })}
                 <td>{count(s.code, "L") || ""}</td>
-                <td>{count(s.code, "E") || ""}</td>
                 <td className={count(s.code, "A") ? "cb-warn" : ""}>{count(s.code, "A") || ""}</td>
               </tr>
             ))}
@@ -489,7 +486,7 @@ function AttendPanel({ className, subject, students, attendMap, setStatus }: { c
                 }).length;
                 return <td key={w}>{held.includes(w) ? n : ""}</td>;
               })}
-              <td colSpan={3}>{students.length} HS</td>
+              <td colSpan={2}>{students.length} HS</td>
             </tr>
           </tfoot>
         </table>

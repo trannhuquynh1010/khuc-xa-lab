@@ -54,19 +54,18 @@ export function defaultWeek(date = new Date()) {
 
 // ---------- Điểm danh ----------
 
-export type AttendStatus = "P" | "L" | "E" | "A";
+export type AttendStatus = "P" | "L" | "A";
 
 export const ATTEND: Record<AttendStatus, { label: string; short: string; tone: string }> = {
   P: { label: "Có mặt", short: "✓", tone: "ok" },
-  L: { label: "Đi muộn", short: "M", tone: "late" },
-  E: { label: "Vắng có phép", short: "P", tone: "exc" },
-  A: { label: "Vắng không phép", short: "K", tone: "abs" },
+  L: { label: "Đi trễ", short: "T", tone: "late" },
+  A: { label: "Vắng", short: "V", tone: "abs" },
 };
 
-export const ATTEND_ORDER: AttendStatus[] = ["P", "L", "E", "A"];
+export const ATTEND_ORDER: AttendStatus[] = ["P", "L", "A"];
 
 export function isAttendStatus(value: unknown): value is AttendStatus {
-  return value === "P" || value === "L" || value === "E" || value === "A";
+  return value === "P" || value === "L" || value === "A";
 }
 
 // ---------- Điểm tích cực (theo file Phys_9H04) ----------

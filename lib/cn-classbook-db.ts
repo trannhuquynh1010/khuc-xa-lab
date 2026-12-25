@@ -76,7 +76,7 @@ export async function getClassBook(year: string, className: string | null) {
     counts,
     book: {
       students: roster.map((r): CbStudent => ({ code: r.code, stt: r.studentNumber, name: r.name, active: true })),
-      attendance: attend.map((r): CbAttend => ({ week: Number(r.week), code: String(r.student_code), status: r.status as AttendStatus })),
+      attendance: attend.map((r): CbAttend => ({ week: Number(r.week), code: String(r.student_code), status: (r.status === "E" ? "A" : r.status) as AttendStatus })),
       points: points.map((r): CbPoint => ({
         id: String(r.id),
         week: Number(r.week),
