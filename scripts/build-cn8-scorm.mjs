@@ -17,7 +17,6 @@ const MODULES = [
   { order: 2, key: "goi-do", title: "Ba hình chiếu vuông góc", before: "KTTX lần 2" },
   { order: 3, key: "lo-tru", title: "Hình chiếu có cạnh khuất", before: "KTTX lần 3" },
   { order: 4, key: "mat-bang-phong", title: "Đọc phiếu đo và vẽ mặt bằng một phòng", before: "Bài giữa kì" },
-  { order: 5, key: "ban-ve-nha", title: "Bản vẽ nhà một tầng và đồ đạc", before: "Bài cuối kì" },
 ];
 
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");

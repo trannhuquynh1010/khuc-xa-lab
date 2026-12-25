@@ -34,11 +34,6 @@ function mixPlace(r: Rng, targets: Opt[], chips: Opt[], extra: Opt[] = []) {
   const order = shuffle(r, all.map((_, i) => i));
   return { targets, chips: order.map((i) => all[i]), answer: targets.map((_, i) => order.indexOf(i)) };
 }
-function mixOrder(r: Rng, items: string[]) {
-  let mix = shuffle(r, items.map((_, i) => i));
-  if (mix.every((v, i) => v === i)) mix = [...mix.slice(1), mix[0]];
-  return { items, mix };
-}
 
 /* ================================================================ hình vẽ */
 const L = (a: Pt, b: Pt, k: LineK = "thick", hit?: string): FigEl => ({ t: "line", a, b, k, hit });
@@ -123,7 +118,7 @@ function symbolFig(kind: "door1" | "door2" | "win1" | "win2", mirror = false): F
 const SYMBOL_NAME = { door1: "Cửa đi một cánh", door2: "Cửa đi đơn hai cánh", win1: "Cửa sổ đơn", win2: "Cửa sổ kép" } as const;
 
 /* --- kí hiệu đồ đạc (đơn vị: 100 mm), góc dưới trái tại (x, y) --- */
-type Furn = "giuong-doi" | "giuong-don" | "sofa" | "ban-tra" | "be-xi" | "chau-rua" | "bep" | "tu";
+type Furn = "giuong-doi" | "giuong-don" | "sofa" | "ban-tra" | "be-xi" | "chau-rua" | "bep" | "tu" | "tivi" | "tu-lanh" | "may-giat" | "ban-an" | "bon-tam";
 const FURN: Record<Furn, { name: string; w: number; h: number; draw: (x: number, y: number) => FigEl[] }> = {
   "giuong-doi": { name: "Giường đôi", w: 16, h: 20, draw: (x, y) => [R(x, y, 16, 20, "thin"), R(x + 1.5, y + 15.5, 5.5, 3, "thin"), R(x + 9, y + 15.5, 5.5, 3, "thin"), L([x, y + 13], [x + 16, y + 13], "thin")] },
   "giuong-don": { name: "Giường đơn", w: 10, h: 20, draw: (x, y) => [R(x, y, 10, 20, "thin"), R(x + 2, y + 15.5, 6, 3, "thin"), L([x, y + 13], [x + 10, y + 13], "thin")] },
@@ -133,10 +128,58 @@ const FURN: Record<Furn, { name: string; w: number; h: number; draw: (x: number,
   "chau-rua": { name: "Chậu rửa", w: 5, h: 4, draw: (x, y) => [R(x, y, 5, 4, "thin"), { t: "poly", pts: Array.from({ length: 24 }, (_, i) => [x + 2.5 + 1.8 * Math.cos((i / 24) * 2 * Math.PI), y + 1.8 + 1.3 * Math.sin((i / 24) * 2 * Math.PI)] as Pt), closed: true, k: "thin" }, C(x + 2.5, y + 3.4, 0.3, "thin")] },
   bep: { name: "Bếp nấu", w: 12, h: 6, draw: (x, y) => [R(x, y, 12, 6, "thin"), C(x + 3.5, y + 3, 1.6, "thin"), C(x + 8.5, y + 3, 1.6, "thin")] },
   tu: { name: "Tủ quần áo", w: 12, h: 6, draw: (x, y) => [R(x, y, 12, 6, "thin"), L([x, y], [x + 12, y + 6], "thin"), L([x, y + 6], [x + 12, y], "thin")] },
+  // Kệ ti vi: màn hình mỏng đặt trên kệ, chân đế ở giữa.
+  tivi: { name: "Ti vi (trên kệ)", w: 16, h: 5, draw: (x, y) => [R(x, y, 16, 5, "thin"), R(x + 2, y + 3, 12, 1, "thin"), R(x + 6.5, y + 1.6, 3, 1.4, "thin")] },
+  // Tủ lạnh: khối vuông có 1 đường chéo (tủ quần áo có 2 đường chéo), cánh cửa phía trước.
+  "tu-lanh": { name: "Tủ lạnh", w: 7, h: 7, draw: (x, y) => [R(x, y, 7, 7, "thin"), L([x, y + 1], [x + 7, y + 1], "thin"), L([x, y + 1], [x + 7, y + 7], "thin")] },
+  // Máy giặt: khối vuông có lồng giặt tròn.
+  "may-giat": { name: "Máy giặt", w: 6, h: 6, draw: (x, y) => [R(x, y, 6, 6, "thin"), C(x + 3, y + 3, 2.2, "thin"), C(x + 3, y + 3, 1.1, "thin")] },
+  "ban-an": { name: "Bàn ăn và ghế", w: 16, h: 14, draw: (x, y) => [R(x + 2, y + 3, 12, 8, "thin"), R(x + 3.5, y, 3.5, 2.5, "thin"), R(x + 9, y, 3.5, 2.5, "thin"), R(x + 3.5, y + 11.5, 3.5, 2.5, "thin"), R(x + 9, y + 11.5, 3.5, 2.5, "thin")] },
+  "bon-tam": {
+    name: "Bồn tắm", w: 16, h: 7,
+    draw: (x, y) => [R(x, y, 16, 7, "thin"), { t: "poly", pts: Array.from({ length: 40 }, (_, i) => { const a = (i / 40) * 2 * Math.PI, c = Math.cos(a), sn = Math.sin(a); return [x + 8 + 6.8 * Math.sign(c) * Math.abs(c) ** 0.4, y + 3.5 + 2.6 * Math.sign(sn) * Math.abs(sn) ** 0.4] as Pt; }), closed: true, k: "thin" }, C(x + 13, y + 3.5, 0.4, "thin")],
+  },
 };
 function furnFig(k: Furn): Figure {
   const f = FURN[k];
   return scaleFig(fig([-2, -2, f.w + 2, f.h + 2], f.draw(0, 0), Math.max(70, f.w * 7)), 4);
+}
+
+/* --- ba hình biểu diễn của một ngôi nhà một tầng (đơn vị 100 mm) --- */
+function houseViews(r: Rng) {
+  const W = pick(r, [60, 70, 80]), D = pick(r, [50, 60]), t = 2, Hw = 32, Hr = pick(r, [14, 18]), over = 3;
+  const dw = 9, dx = ri(r, 8, W - dw - 22); // cửa đi trên tường trước
+  const wx = W - 18; // cửa sổ trước, bên phải
+  // Mặt bằng: tường 2 nét, cửa đi có cung mở, cửa sổ 3 nét.
+  const plan: FigEl[] = [
+    L([0, 0], [dx, 0]), L([dx + dw, 0], [W, 0]), L([W, 0], [W, D]), L([W, D], [0, D]), L([0, D], [0, 0]),
+    L([t, t], [dx, t]), L([dx + dw, t], [W - t, t]), L([W - t, t], [W - t, D - t]), L([W - t, D - t], [t, D - t]), L([t, D - t], [t, t]),
+    L([dx, 0], [dx, t]), L([dx + dw, 0], [dx + dw, t]),
+    L([dx, t], [dx, t + dw], "thin"), { t: "arc", c: [dx, t], r: dw, a0: 0, a1: 90, k: "thin" },
+    L([W - t, 18], [W - t, 30], "thin"), L([W - t / 2, 18], [W - t / 2, 30], "thin"), L([W, 18], [W, 30], "thin"),
+    L([t + 6, D - t], [t + 18, D - t], "thin"), L([t + 6, D - t / 2], [t + 18, D - t / 2], "thin"), L([t + 6, D], [t + 18, D], "thin"),
+  ];
+  // Mặt đứng: hình dáng bên ngoài – tường, mái, cửa đi, cửa sổ.
+  const front: FigEl[] = [
+    L([-8, 0], [W + 8, 0]), R(0, 0, W, Hw),
+    { t: "poly", pts: [[-over, Hw], [W + over, Hw], [W / 2, Hw + Hr]], closed: true, k: "thick" },
+    R(dx, 0, dw, 22, "thin"), R(wx, 10, 12, 12, "thin"), L([wx + 6, 10], [wx + 6, 22], "thin"), L([wx, 16], [wx + 12, 16], "thin"),
+  ];
+  // Mặt cắt: tường bị cắt tô đen, nền, mái; có kích thước chiều cao.
+  const cut: FigEl[] = [
+    L([-8, 0], [D + 8, 0]),
+    { t: "poly", pts: [[0, 0], [t, 0], [t, Hw], [0, Hw]], closed: true, k: "thick", fill: "#222" },
+    { t: "poly", pts: [[D - t, 0], [D, 0], [D, Hw], [D - t, Hw]], closed: true, k: "thick", fill: "#222" },
+    L([t, 1], [D - t, 1], "thin"), L([t, Hw - 2], [D - t, Hw - 2], "thin"),
+    L([-over, Hw], [D / 2, Hw + Hr]), L([D / 2, Hw + Hr], [D + over, Hw]), L([-over, Hw], [D + over, Hw]),
+    { t: "dim", a: [D + 4, 0], b: [D + 4, Hw], off: 4, s: String(Hw * 100), vertical: true },
+  ];
+  const mk = (els: FigEl[], box: [number, number, number, number]) => scaleFig(fig(box, els, 230), 3);
+  return {
+    plan: mk(plan, [-6, -6, W + 6, D + 6]),
+    front: mk(front, [-10, -4, W + 10, Hw + Hr + 4]),
+    cut: mk(cut, [-8, -4, D + 18, Hw + Hr + 4]),
+  };
 }
 
 /* --- vật thể ghép khối --- */
@@ -931,6 +974,36 @@ const m4: Slot[] = [
     },
   },
   {
+    id: "ki-hieu-dd", type: "place", skill: "Kí hiệu đồ đạc trong nhà", about: "Xếp tên cho các kí hiệu đồ đạc: ti vi, tủ lạnh, máy giặt…",
+    make: (r) => {
+      // Luôn có ít nhất 2 đồ điện (ti vi, tủ lạnh, máy giặt).
+      const elec = sample(r, ["tivi", "tu-lanh", "may-giat"] as Furn[], 2);
+      const rest = (Object.keys(FURN) as Furn[]).filter((k) => !elec.includes(k));
+      const ks = shuffle(r, [...elec, ...sample(r, rest, 2)]);
+      const extra = sample(r, (Object.keys(FURN) as Furn[]).filter((k) => !ks.includes(k)), 1);
+      return {
+        type: "place", ...mixPlace(r, ks.map((k) => ({ fig: furnFig(k) })), ks.map((k) => ({ text: FURN[k].name })), extra.map((k) => ({ text: FURN[k].name }))),
+        prompt: "Bấm tên rồi bấm vào kí hiệu đồ đạc tương ứng (có 1 tên thừa).",
+        hint: "Máy giặt có lồng giặt tròn; tủ lạnh là khối vuông có 1 đường chéo; tủ quần áo có 2 đường chéo; ti vi là màn hình mỏng đặt trên kệ.",
+        explain: ks.map((k) => FURN[k].name).join(", ") + " – các kí hiệu đồ đạc vẽ bằng nét liền mảnh.",
+      };
+    },
+  },
+  {
+    id: "ba-hinh-nha", type: "place", skill: "Mặt bằng, mặt đứng, mặt cắt", about: "Gọi tên ba hình biểu diễn của một ngôi nhà",
+    make: (r) => {
+      const v = houseViews(r);
+      const kinds = shuffle(r, ["plan", "front", "cut"] as const);
+      const NAME = { plan: "Mặt bằng", front: "Mặt đứng", cut: "Mặt cắt" } as const;
+      return {
+        type: "place", ...mixPlace(r, kinds.map((k) => ({ fig: v[k] })), kinds.map((k) => ({ text: NAME[k] })), [{ text: "Hình phối cảnh" }]),
+        prompt: "Ba hình biểu diễn của cùng một ngôi nhà một tầng. Bấm tên rồi bấm vào hình tương ứng (có 1 tên thừa).",
+        hint: "Nhìn từ trên xuống thấy tường 2 nét và cửa mở: mặt bằng. Thấy mái, cửa nhìn từ ngoài: mặt đứng. Tường bị cắt tô đen, có ghi chiều cao: mặt cắt.",
+        explain: "Mặt bằng: cách bố trí phòng, tường, cửa. Mặt đứng: hình dáng bên ngoài (mái, cửa). Mặt cắt: chiều cao tường, mái, nền (tường bị cắt tô đen).",
+      };
+    },
+  },
+  {
     id: "dung-sai", type: "tf", skill: "Phiếu đo và bản vẽ mặt bằng", about: "Đúng / sai nhanh về phiếu đo, mặt bằng",
     make: (r) => {
       const bank = [
@@ -943,6 +1016,10 @@ const m4: Slot[] = [
         { s: "Mặt bằng là hình cắt bằng của ngôi nhà, nhìn từ trên xuống.", ok: true },
         { s: "Tỉ lệ 1:50 nghĩa là 1 mm trên giấy bằng 50 mm thật.", ok: true },
         { s: "Kích thước lọt lòng là kích thước tính cả hai bức tường.", ok: false },
+        { s: "Mặt đứng thể hiện hình dáng bên ngoài của ngôi nhà (mái, cửa nhìn từ ngoài vào).", ok: true },
+        { s: "Mặt cắt cho biết chiều cao của tường, cửa và mái nhà.", ok: true },
+        { s: "Mặt đứng cho biết các phòng bên trong được bố trí như thế nào.", ok: false },
+        { s: "Kí hiệu ti vi, tủ lạnh, máy giặt trên mặt bằng được vẽ bằng nét liền đậm như tường.", ok: false },
       ];
       let st = sample(r, bank, 4);
       while (st.every((x) => x.ok) || st.every((x) => !x.ok)) st = sample(r, bank, 4);
@@ -975,195 +1052,6 @@ const m4: Slot[] = [
       };
     },
   },
-  {
-    id: "ve-tuong", type: "grid", skill: "Vẽ tường và chừa lỗ cửa", about: "Vẽ tường bao 2 nét và chừa lỗ cửa đi trên lưới",
-    make: (r) => {
-      const a = ri(r, 12, 15), b = ri(r, 8, 11), dw = 4, off = ri(r, 1, a - dw - 1), top = r() < 0.5;
-      // trong: x 2..2+a, y 2..2+b ; ngoài: 1..3+a, 1..3+b
-      const xi0 = 2, xi1 = 2 + a, yi0 = 2, yi1 = 2 + b, xo0 = 1, xo1 = 3 + a, yo0 = 1, yo1 = 3 + b;
-      const d0 = xi0 + off, d1 = d0 + dw;
-      const S = (a0: Pt, b0: Pt): GridSeg => ({ k: "thick", a: a0, b: b0 });
-      const expect: GridSeg[] = [
-        S([xo0, yo0], [xo0, yo1]), S([xi0, yi0], [xi0, yi1]), S([xo1, yo0], [xo1, yo1]), S([xi1, yi0], [xi1, yi1]),
-      ];
-      const [yo, yi] = top ? [yo1, yi1] : [yo0, yi0];
-      const [yoO, yiO] = top ? [yo0, yi0] : [yo1, yi1];
-      expect.push(S([xo0, yoO], [xo1, yoO]), S([xi0, yiO], [xi1, yiO]));
-      expect.push(S([xo0, yo], [d0, yo]), S([xi0, yi], [d0, yi]), S([d1, yo], [xo1, yo]), S([d1, yi], [xi1, yi]), S([d0, yo], [d0, yi]), S([d1, yo], [d1, yi]));
-      return {
-        type: "grid", cols: a + 5, rows: b + 5, cellLabel: "1 ô = 200 mm", tools: ["thick", "thin"], expect, free: true,
-        prompt: `Phòng lọt lòng ${fmt(a * 200)} × ${fmt(b * 200)}, tường dày 200 (mỗi ô = 200 mm). Vẽ 2 nét liền đậm của tường bao và chừa lỗ cửa đi rộng 800 ở tường ${top ? "TRÊN" : "DƯỚI"}, cách góc trong bên trái ${fmt(off * 200)} (vẽ cả 2 nét chặn hai bên lỗ cửa).`,
-        hint: `Lọt lòng ${a} × ${b} ô; tường dày 1 ô nên bao ngoài ${a + 2} × ${b + 2} ô. Lỗ cửa 800 = 4 ô, bắt đầu cách góc trong ${off} ô.`,
-        explain: `Nét trong ${a} × ${b} ô, nét ngoài ${a + 2} × ${b + 2} ô. Ở tường ${top ? "trên" : "dưới"} bỏ trống 4 ô (cách góc trong ${off} ô) và kẻ 2 nét chặn ngang tường ở hai bên lỗ cửa.`,
-      };
-    },
-  },
-];
-
-/* ================================================================ module 5 */
-const ROOM_FURN: Record<string, Furn[]> = {
-  "phòng ngủ": ["giuong-doi", "tu"], "phòng khách": ["sofa", "ban-tra"], "nhà vệ sinh": ["be-xi", "chau-rua"], "bếp": ["bep"],
-};
-function housePlan(r: Rng) {
-  // 2 × 2 phòng, mỗi phòng 36 × 30 (đơn vị 100 mm)
-  const W = 36, H = 30;
-  const names = shuffle(r, Object.keys(ROOM_FURN));
-  const els: FigEl[] = [];
-  const cells: [number, number][] = [[0, 0], [1, 0], [0, 1], [1, 1]];
-  cells.forEach(([i, j], n) => {
-    const x = i * (W + 2), y = j * (H + 2);
-    els.push({ t: "poly", pts: [[x, y], [x + W, y], [x + W, y + H], [x, y + H]], closed: true, k: "none", fill: "transparent", hit: `p${n}` });
-    let fx = x + 3;
-    for (const f of ROOM_FURN[names[n]]) {
-      const F = FURN[f];
-      const fy = y + H - F.h - 2;
-      els.push(...F.draw(fx, fy));
-      fx += F.w + 3;
-    }
-  });
-  // tường: bao ngoài + 2 tường ngăn
-  const tw = 2, TW = 2 * W + 2, TH = 2 * H + 2;
-  els.push(R(-tw, -tw, TW + 2 * tw, TH + 2 * tw), R(0, 0, TW, TH));
-  els.push(L([W, 0], [W, TH]), L([W + 2, 0], [W + 2, TH]), L([0, H], [TW, H]), L([0, H + 2], [TW, H + 2]));
-  return { figure: scaleFig(fig([-6, -6, TW + 6, TH + 6], els, 460), 5), names };
-}
-
-const m5: Slot[] = [
-  {
-    id: "thuoc-nha", type: "ruler", skill: "Tỉ lệ 1:100", about: "Kéo thước vẽ chiều dài ngôi nhà ở tỉ lệ 1:100",
-    make: (r) => {
-      const X = ri(r, 60, 115) * 100;
-      return {
-        type: "ruler", max: 120, answer: X / 100, tol: 1, caption: `Nhà dài ${fmt(X)} mm, tỉ lệ 1:100`,
-        prompt: `Ngôi nhà dài ${fmt(X)} mm. Vẽ ở tỉ lệ 1:100: kéo thước để đoạn vẽ dài đúng trên giấy.`,
-        hint: "Tỉ lệ 1:100: chia cho 100 (1 m thật = 10 mm trên giấy).", explain: `${fmt(X)} : 100 = ${X / 100} mm.`,
-      };
-    },
-  },
-  {
-    id: "do-dac", type: "number", skill: "Kích thước đồ đạc theo tỉ lệ", about: "Đổi kích thước đồ đạc sang tỉ lệ bản vẽ",
-    make: (r) => {
-      const items: [string, number, number][] = [["Giường đôi", 1600, 2000], ["Giường đơn", 1000, 2000], ["Sofa", 2000, 800], ["Bàn trà", 1000, 600], ["Bệ xí", 400, 700], ["Tủ quần áo", 1200, 600], ["Bàn ăn", 1200, 800]];
-      const [name, a, b] = pick(r, items);
-      const sc = pick(r, [50, 100]);
-      const side = r() < 0.5 ? a : b;
-      return {
-        type: "number", answer: side / sc, unit: "mm",
-        prompt: `${name} kích thước thật ${fmt(a)} × ${fmt(b)} mm. Vẽ ở tỉ lệ 1:${sc}, cạnh ${fmt(side)} của nó dài bao nhiêu mm trên giấy?`,
-        hint: `Đồ đạc vẽ đúng tỉ lệ như tường: chia cho ${sc}.`, explain: `${fmt(side)} : ${sc} = ${side / sc} mm.`,
-      };
-    },
-  },
-  {
-    id: "doc-ban-ve", type: "order", skill: "Trình tự đọc bản vẽ nhà", about: "Sắp xếp trình tự đọc bản vẽ nhà",
-    make: (r) => ({
-      type: "order", ...mixOrder(r, ["Khung tên", "Hình biểu diễn", "Kích thước", "Các bộ phận"]),
-      prompt: "Sắp xếp đúng trình tự đọc bản vẽ nhà (bấm lần lượt).",
-      hint: "Bắt đầu từ chỗ ghi tên ngôi nhà và tỉ lệ.",
-      explain: "Khung tên → Hình biểu diễn → Kích thước → Các bộ phận.",
-    }),
-  },
-  {
-    id: "ki-hieu-dd", type: "place", skill: "Kí hiệu đồ đạc", about: "Xếp tên cho các kí hiệu đồ đạc",
-    make: (r) => {
-      const ks = sample(r, Object.keys(FURN) as Furn[], 4);
-      const extra = sample(r, (Object.keys(FURN) as Furn[]).filter((k) => !ks.includes(k)), 1);
-      return {
-        type: "place", ...mixPlace(r, ks.map((k) => ({ fig: furnFig(k) })), ks.map((k) => ({ text: FURN[k].name })), extra.map((k) => ({ text: FURN[k].name }))),
-        prompt: "Bấm tên rồi bấm vào kí hiệu đồ đạc tương ứng (có 1 tên thừa).",
-        hint: "Giường có gối ở đầu; bệ xí có bồn hình bầu dục; bếp có các vòng tròn của bếp nấu.",
-        explain: ks.map((k) => FURN[k].name).join(", ") + " – các kí hiệu vẽ bằng nét liền mảnh.",
-      };
-    },
-  },
-  {
-    id: "phong-nao", type: "hotspot", skill: "Đọc công năng phòng", about: "Dựa vào đồ đạc, bấm vào đúng phòng",
-    make: (r) => {
-      const { figure, names } = housePlan(r);
-      const ask = pick(r, names);
-      return {
-        type: "hotspot", spot: figure, answer: [`p${names.indexOf(ask)}`],
-        prompt: `Mặt bằng nhà có 4 phòng (chưa ghi tên). Dựa vào đồ đạc, bấm vào ${ask.toUpperCase()}.`,
-        hint: "Nhận ra kí hiệu đồ đạc: giường, sofa, bệ xí, bếp nấu…",
-        explain: `${cap(ask)} có ${ROOM_FURN[ask].map((f) => FURN[f].name.toLowerCase()).join(" và ")}.`,
-      };
-    },
-  },
-  {
-    id: "bat-buoc", type: "multi", skill: "Yêu cầu đồ đạc bài cuối kì", about: "Chọn các đồ đạc bắt buộc phải vẽ",
-    make: (r) => ({
-      type: "multi",
-      ...mixMulti(r, [
-        { o: { text: "Giường trong mỗi phòng ngủ" }, ok: true }, { o: { text: "Sofa và bàn trà ở phòng khách" }, ok: true },
-        { o: { text: "Bệ xí và chậu rửa trong mỗi nhà vệ sinh" }, ok: true }, { o: { text: "Tủ lạnh" }, ok: false }, { o: { text: "Cây cảnh" }, ok: false },
-      ]),
-      prompt: "Bài cuối kì BẮT BUỘC vẽ những đồ đạc nào? (chọn tất cả)",
-      hint: "Có 3 nhóm đồ đạc bắt buộc, ứng với 3 loại phòng.",
-      explain: "Bắt buộc: giường (phòng ngủ), sofa + bàn trà (phòng khách), bệ xí + chậu rửa (nhà vệ sinh). Đồ khác có thể vẽ thêm.",
-    }),
-  },
-  {
-    id: "dung-sai", type: "tf", skill: "Quy ước bản vẽ nhà", about: "Đúng / sai nhanh về nét vẽ, tỉ lệ bản vẽ nhà",
-    make: (r) => {
-      const bank = [
-        { s: "Đồ đạc trên mặt bằng vẽ bằng nét liền mảnh.", ok: true },
-        { s: "Đồ đạc vẽ bằng nét liền đậm cho nổi bật.", ok: false },
-        { s: "Đồ đạc cũng phải vẽ đúng tỉ lệ như tường.", ok: true },
-        { s: "Ở tỉ lệ 1:100, tường dày 200 mm vẽ dày 2 mm.", ok: true },
-        { s: "Ở tỉ lệ 1:100, giường dài 2000 mm vẽ dài 2 mm.", ok: false },
-        { s: "Mặt bằng cho biết vị trí, kích thước các phòng, cửa và đồ đạc.", ok: true },
-        { s: "Kí hiệu cửa sổ trên mặt bằng có cung tròn chỉ hướng mở.", ok: false },
-        { s: "Bản vẽ 1:100 nhỏ hơn bản vẽ 1:50 của cùng ngôi nhà.", ok: true },
-      ];
-      let st = sample(r, bank, 4);
-      while (st.every((x) => x.ok) || st.every((x) => !x.ok)) st = sample(r, bank, 4);
-      return {
-        type: "tf", statements: st, prompt: "Mỗi nhận định sau ĐÚNG hay SAI?",
-        hint: "Tường nổi bật nhất (nét đậm); mọi thứ đều vẽ theo cùng một tỉ lệ.",
-        explain: st.map((x) => `${x.ok ? "Đ" : "S"} – ${x.s}`).join(" "),
-      };
-    },
-  },
-  {
-    id: "o-li", type: "number", skill: "Phác thảo trên giấy ô li", about: "Đổi kích thước phòng ra số ô khi phác thảo",
-    make: (r) => {
-      const u = pick(r, [500, 250]);
-      const n = u === 500 ? ri(r, 5, 10) : ri(r, 10, 18);
-      const rev = r() < 0.4;
-      return rev
-        ? { type: "number", answer: n * u, unit: "mm", prompt: `Phác thảo trên giấy ô li, mỗi ô = ${u} mm. Một phòng dài ${n} ô. Phòng thật dài bao nhiêu mm?`, hint: `Nhân số ô với ${u}.`, explain: `${n} × ${u} = ${fmt(n * u)} mm.` }
-        : { type: "number", answer: n, unit: "ô", prompt: `Phác thảo trên giấy ô li, mỗi ô = ${u} mm. Phòng dài ${fmt(n * u)} mm chiếm bao nhiêu ô?`, hint: `Chia cho ${u}.`, explain: `${fmt(n * u)} : ${u} = ${n} ô.` };
-    },
-  },
-  {
-    id: "dat-giuong", type: "grid", skill: "Bố trí đồ đạc", about: "Vẽ giường đôi đúng tỉ lệ, đúng vị trí trong phòng ngủ",
-    make: (r) => {
-      const left = r() < 0.4;
-      const W = pick(r, [14, 16]), H = left ? pick(r, [12, 14]) : pick(r, [13, 14, 15]);
-      const cols = W + 2, rows = H + 2;
-      const guide: GridSeg[] = [
-        { k: "thick", a: [0, 0], b: [cols, 0] }, { k: "thick", a: [cols, 0], b: [cols, rows] }, { k: "thick", a: [cols, rows], b: [0, rows] }, { k: "thick", a: [0, rows], b: [0, 0] },
-        { k: "thick", a: [1, 1], b: [cols - 1, 1] }, { k: "thick", a: [cols - 1, 1], b: [cols - 1, rows - 1] }, { k: "thick", a: [cols - 1, rows - 1], b: [1, rows - 1] }, { k: "thick", a: [1, rows - 1], b: [1, 1] },
-      ];
-      let expect: GridSeg[];
-      if (!left) {
-        const x0 = 1 + (W - 8) / 2, x1 = x0 + 8, yt = rows - 1, yb = yt - 10;
-        expect = [{ k: "thin", a: [x0, yb], b: [x1, yb] }, { k: "thin", a: [x0, yb], b: [x0, yt] }, { k: "thin", a: [x1, yb], b: [x1, yt] }, { k: "thin", a: [x0, yt], b: [x1, yt], opt: true }];
-      } else {
-        const y0 = 1 + (H - 8) / 2, y1 = y0 + 8, x1 = 1 + 10;
-        expect = [{ k: "thin", a: [x1, y0], b: [x1, y1] }, { k: "thin", a: [1, y0], b: [x1, y0] }, { k: "thin", a: [1, y1], b: [x1, y1] }, { k: "thin", a: [1, y0], b: [1, y1], opt: true }];
-      }
-      const Hr = H;
-      return {
-        type: "grid", cols, rows, cellLabel: "1 ô = 200 mm", tools: ["thick", "thin"], guide, expect,
-        prompt: left
-          ? `Phòng ngủ lọt lòng ${fmt(W * 200)} × ${fmt(Hr * 200)} (đã vẽ tường), mỗi ô = 200 mm. Vẽ giường đôi 1600 × 2000: đầu giường sát tường TRÁI, giường nằm chính giữa theo chiều đứng của phòng. Chọn đúng loại nét.`
-          : `Phòng ngủ lọt lòng ${fmt(W * 200)} × ${fmt(H * 200)} (đã vẽ tường), mỗi ô = 200 mm. Vẽ giường đôi 1600 × 2000: đầu giường sát tường TRÊN, giường nằm chính giữa chiều ngang phòng. Chọn đúng loại nét.`,
-        hint: left ? `1600 = 8 ô, 2000 = 10 ô. Giường nằm ngang dài 10 ô, cách tường trên và dưới ${(Hr - 8) / 2} ô.` : `1600 = 8 ô, 2000 = 10 ô. Phòng rộng ${W} ô nên giường cách mỗi tường bên ${(W - 8) / 2} ô.`,
-        explain: "Giường 8 × 10 ô đặt đúng vị trí, vẽ bằng nét liền mảnh (đồ đạc). Cạnh sát tường có thể bỏ qua vì trùng tường.",
-      };
-    },
-  },
 ];
 
 /* ================================================================ danh sách module */
@@ -1183,10 +1071,6 @@ export const checkModules: CheckModule[] = [
   {
     key: "mat-bang-phong", order: 4, practice: "Bài giữa kì · Mặt bằng một phòng (1:50)", title: "Đọc phiếu đo và vẽ mặt bằng một phòng", short: "Mặt bằng 1 phòng",
     intro: "Làm trước bài giữa kì. Luôn dùng con số đo, đổi sang tỉ lệ 1:50.", minutes: 12, slots: m4,
-  },
-  {
-    key: "ban-ve-nha", order: 5, practice: "Bài cuối kì · Bản vẽ nhà một tầng (1:100)", title: "Bản vẽ nhà một tầng và đồ đạc", short: "Bản vẽ nhà",
-    intro: "Làm trước khi phác thảo bài cuối kì. Bản vẽ nhà ở tỉ lệ 1:100 và phải có đồ đạc chính.", minutes: 12, slots: m5,
   },
 ];
 
