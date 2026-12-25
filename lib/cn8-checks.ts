@@ -329,7 +329,20 @@ export type ItemRecord = {
   tries: number;
   ok: boolean;
   revealed: boolean;
+  /** Bài làm gốc lần đầu và lần cuối – để cô mở lại đúng câu em đã làm và sửa bài. */
+  firstAns?: unknown;
+  ans?: unknown;
 };
+
+/** Giữ bài làm gốc nếu đủ nhỏ (câu vẽ có thể dài). */
+function keepAnswer(v: unknown) {
+  if (v === undefined || v === null) return undefined;
+  try {
+    return JSON.stringify(v).length <= 3000 ? v : undefined;
+  } catch {
+    return undefined;
+  }
+}
 export type AttemptItems = Record<string, ItemRecord>;
 
 /** Điểm một câu: trọn điểm nếu đúng trong số lần cho phép, nửa điểm nếu đúng sau khi xem gợi ý. */
@@ -372,6 +385,8 @@ export function sanitizeItems(mod: CheckModule, raw: unknown): AttemptItems | nu
       tries,
       ok,
       revealed: !ok && (o.revealed === true || tries >= maxTries(s.type)),
+      firstAns: keepAnswer(o.firstAns),
+      ans: keepAnswer(o.ans),
     };
   }
   return out;

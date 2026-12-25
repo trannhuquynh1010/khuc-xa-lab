@@ -310,3 +310,25 @@
 .ck-rank.in { background: #fff3b0; }
 .ck-dot:disabled { cursor: default; }
 .ckd-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Xem lại câu hỏi (giáo viên) */
+.ckd-click { cursor: pointer; }
+article.ckd-click:hover { outline: 2px solid #8c6cff; }
+td.ckd-click:hover { outline: 2px solid #8c6cff; outline-offset: -2px; }
+.ckr-overlay { position: fixed; inset: 0; z-index: 60; display: grid; place-items: start center; padding: 24px 12px; overflow-y: auto; background: rgba(20, 20, 30, .45); }
+.ckr-box { display: grid; gap: 12px; width: min(860px, 100%); padding: 16px 18px 20px; border: 1.5px solid var(--ink); border-radius: 20px; background: #fffdf7; box-shadow: 6px 6px 0 var(--ink); }
+.ckr-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.ckr-pick { display: flex; flex-wrap: wrap; gap: 6px; }
+.ckr-chip { padding: 4px 10px; border: 1.5px solid var(--ink); border-radius: 999px; background: #fff; font-size: .76rem; font-weight: 700; cursor: pointer; }
+.ckr-chip.ok { background: #e6f9ea; }
+.ckr-chip.retry { background: #fff0c8; }
+.ckr-chip.bad { background: #ffe0dc; }
+.ckr-chip.try { background: #eef2ff; }
+.ckr-chip.on { background: var(--ink); color: #fff; }
+.ckr { display: grid; gap: 12px; }
+.ckr-status { display: grid; gap: 2px; padding: 8px 12px; border-radius: 12px; background: #eee; font-size: .88rem; }
+.ckr-status.ok { background: #e6f9ea; }
+.ckr-status.retry { background: #fff0c8; }
+.ckr-status.bad { background: #ffe0dc; }
+.ckr-tabs { margin: 0; }
+.ckr-key { margin: 0; font-size: .8rem; }

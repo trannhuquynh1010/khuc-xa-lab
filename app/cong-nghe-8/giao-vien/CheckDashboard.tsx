@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { BONUS_TOP, QTYPE_LABEL, itemPoints, rankBest, summarizeItems, type AttemptItems, type CheckModule } from "@/lib/cn8-checks";
+import { BONUS_TOP, QTYPE_LABEL, itemPoints, newSeed, rankBest, summarizeItems, type AttemptItems, type CheckModule } from "@/lib/cn8-checks";
+import QuestionReview from "@/app/cong-nghe-8/kiem-tra-nhanh/QuestionReview";
 import { checkModules } from "@/lib/cn8-modules";
 import { isCbClass } from "@/lib/cn-classbook";
 
-type Row = { learnerId: string; learnerName: string; attempt: number; items: AttemptItems; score: number; complete: boolean; best: number; passedAt: string | null; bestAt: string | null; createdAt: string; updatedAt: string };
+type Row = { learnerId: string; learnerName: string; attempt: number; seed: number; items: AttemptItems; score: number; complete: boolean; best: number; passedAt: string | null; bestAt: string | null; createdAt: string; updatedAt: string };
 type Count = { moduleKey: string; count: number; passed: number };
 type Student = { code: string; name: string; className: string; stt: number };
 
@@ -39,6 +40,8 @@ export default function CheckDashboard({ initialModule }: { initialModule?: stri
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [collected, setCollected] = useState<Record<string, string>>({});
+  // Xem lại một câu: của một em (learnerId) hoặc đề mẫu (sampleSeed).
+  const [review, setReview] = useState<{ slotId: string; learnerId: string | null; sampleSeed: number } | null>(null);
   const [counts, setCounts] = useState<Count[]>([]);
   const [error, setError] = useState("");
   const [loadedAt, setLoadedAt] = useState("");
@@ -118,6 +121,15 @@ export default function CheckDashboard({ initialModule }: { initialModule?: stri
     }
   };
 
+  /** Mở câu: ưu tiên em làm sai, rồi em đã làm; chưa ai làm thì hiện đề mẫu. */
+  const openQuestion = (slotId: string) => {
+    const s = mod.slots.find((x) => x.id === slotId)!;
+    const tried = rows.filter((r) => r.items[slotId]?.tries);
+    const wrong = tried.find((r) => itemPoints(s.type, r.items[slotId]) < 1);
+    const pickRow = wrong ?? tried[0];
+    setReview({ slotId, learnerId: pickRow?.learnerId ?? null, sampleSeed: pickRow ? 0 : newSeed() });
+  };
+
   const total = mod.slots.length;
   const passed = rows.filter((r) => r.passedAt);
   const finished = rows.filter((r) => r.complete || r.attempt > 1);
@@ -192,7 +204,15 @@ export default function CheckDashboard({ initialModule }: { initialModule?: stri
         <h2 className="ckd-h">Từng câu hỏi – lớp {current} (đề hiện tại của mỗi học sinh) · điểm cao nhất TB {avgBest}/100</h2>
         <div className="ckd-qs">
           {stats.map((x, i) => (
-            <article key={x.s.id} className="ckd-q">
+            <article
+              key={x.s.id}
+              className="ckd-q ckd-click"
+              role="button"
+              tabIndex={0}
+              title="Bấm để xem câu hỏi và bài làm của từng em"
+              onClick={() => openQuestion(x.s.id)}
+              onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openQuestion(x.s.id); } }}
+            >
               <header><b>Câu {i + 1}</b><span>{x.s.skill}</span><em>{x.n} HS</em></header>
               <p>{QTYPE_LABEL[x.s.type]} · {x.s.about}</p>
               <div className="ckd-bar" aria-label={`Đúng ngay ${pct(x.full, x.n)}%`}>
@@ -246,7 +266,7 @@ export default function CheckDashboard({ initialModule }: { initialModule?: stri
                       const it = r?.items[s.id];
                       const p = itemPoints(s.type, it);
                       const [c, t] = !it ? ["", r ? "·" : ""] : p === 1 ? ["ok", "✓"] : it.ok ? ["retry", "½"] : it.revealed ? ["bad", "✗"] : ["try", "…"];
-                      return <td key={s.id} className={`cell ${c}`} title={it ? `${it.tries} lần · lần đầu: ${it.first}` : "chưa làm"}>{t}</td>;
+                      return <td key={s.id} className={`cell ${c}${it ? " ckd-click" : ""}`} title={it ? `${it.tries} lần · lần đầu: ${it.first} – bấm để xem bài làm` : "chưa làm"} onClick={it && r ? () => setReview({ slotId: s.id, learnerId: r.learnerId, sampleSeed: 0 }) : undefined}>{t}</td>;
                     })}
                     <td>{r ? (r.complete ? r.score : "…") : ""}</td>
                     <td>{r ? <b>{r.best}</b> : ""}</td>
@@ -267,6 +287,49 @@ export default function CheckDashboard({ initialModule }: { initialModule?: stri
           </button>
         ) : null}
       </section>
+      {review ? <ReviewModal mod={mod} review={review} rows={rows} names={new Map(students.map((x) => [x.code, `${String(x.stt).padStart(2, "0")} ${x.name}`]))} onPick={setReview} onClose={() => setReview(null)} /> : null}
+    </div>
+  );
+}
+
+function ReviewModal({ mod, review, rows, names, onPick, onClose }: {
+  mod: CheckModule;
+  review: { slotId: string; learnerId: string | null; sampleSeed: number };
+  rows: Row[];
+  names: Map<string, string>;
+  onPick: (r: { slotId: string; learnerId: string | null; sampleSeed: number }) => void;
+  onClose: () => void;
+}) {
+  const slot = mod.slots.find((s) => s.id === review.slotId)!;
+  const tried = rows.filter((r) => r.items[review.slotId]?.tries).sort((a, b) => (names.get(a.learnerId) ?? a.learnerName).localeCompare(names.get(b.learnerId) ?? b.learnerName, "vi", { numeric: true }));
+  const row = review.learnerId ? rows.find((r) => r.learnerId === review.learnerId) : undefined;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <div className="ckr-overlay" role="dialog" aria-modal="true" aria-label={`Câu ${mod.slots.indexOf(slot) + 1}: ${slot.skill}`} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="ckr-box">
+        <div className="ckr-top">
+          <strong>Câu {mod.slots.indexOf(slot) + 1} · {slot.skill}</strong>
+          <button type="button" className="ck-btn" onClick={onClose}>Đóng ✕</button>
+        </div>
+        <div className="ckr-pick" aria-label="Chọn học sinh">
+          {tried.map((r) => {
+            const it = r.items[review.slotId];
+            const p = itemPoints(slot.type, it);
+            const tone = p === 1 ? "ok" : it.ok ? "retry" : it.revealed ? "bad" : "try";
+            return <button key={r.learnerId} type="button" className={`ckr-chip ${tone} ${r.learnerId === review.learnerId ? "on" : ""}`} onClick={() => onPick({ ...review, learnerId: r.learnerId })}>{names.get(r.learnerId) ?? r.learnerName ?? r.learnerId}</button>;
+          })}
+          <button type="button" className={`ckr-chip ${!review.learnerId ? "on" : ""}`} onClick={() => onPick({ ...review, learnerId: null, sampleSeed: newSeed() })}>{review.learnerId ? "Đề mẫu" : "Đề mẫu khác ↻"}</button>
+        </div>
+        {row ? (
+          <QuestionReview key={`${row.learnerId}-${review.slotId}`} mod={mod} seed={row.seed} slotId={review.slotId} rec={row.items[review.slotId]} />
+        ) : (
+          <QuestionReview key={`s${review.sampleSeed}-${review.slotId}`} mod={mod} seed={review.sampleSeed || 1} slotId={review.slotId} />
+        )}
+      </div>
     </div>
   );
 }

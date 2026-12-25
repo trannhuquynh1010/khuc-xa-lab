@@ -222,6 +222,8 @@ export default function CheckRunner({ moduleKey }: { moduleKey: string }) {
       tries,
       ok,
       revealed: !ok && tries >= maxTries(q.type),
+      firstAns: prev?.tries ? prev.firstAns : v,
+      ans: v,
     };
     const items = { ...prog.items, [q.id]: rec };
     const sum = summarizeItems(mod, items);
@@ -405,7 +407,7 @@ function GridVerdictLine({ q, value }: { q: GridQ; value: DrawnSeg[] }) {
   return parts.length ? <span className="ck-grid-verdict"> (Đếm theo đoạn dài 1 ô: {parts.join(", ")}.)</span> : null;
 }
 
-function AnswerInput({ q, value, onChange, disabled, reveal }: { q: Question; value: unknown; onChange: (v: unknown) => void; disabled: boolean; reveal: boolean }) {
+export function AnswerInput({ q, value, onChange, disabled, reveal }: { q: Question; value: unknown; onChange: (v: unknown) => void; disabled: boolean; reveal: boolean }) {
   switch (q.type) {
     case "choice":
     case "multi": {
