@@ -13,6 +13,9 @@ export default function StudentGate({ subject, children }: { subject: Subject; c
   // Inside Canvas the student is already signed in to Canvas and the work is
   // kept there, so the website asks for nothing and stores nothing.
   const [embedded, setEmbedded] = useState(false);
+  // "?dang-nhap" opens the sign-in form even while sign-in is switched off,
+  // so a test account can be tried without locking out the real classes.
+  const [wantsLogin, setWantsLogin] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -39,6 +42,7 @@ export default function StudentGate({ subject, children }: { subject: Subject; c
         setEmbedded(true);
         return;
       }
+      if (new URLSearchParams(window.location.search).has("dang-nhap")) setWantsLogin(true);
       void refresh();
     }, 0);
     const onLost = () => { if (!isEmbedded()) void refresh(); };
@@ -58,6 +62,12 @@ export default function StudentGate({ subject, children }: { subject: Subject; c
   }
 
   function signedIn(student: StudentIdentity) {
+    if (wantsLogin) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("dang-nhap");
+      window.history.replaceState(null, "", url);
+      setWantsLogin(false);
+    }
     void refresh();
     setInfo((current) => (current ? { ...current, student } : current));
   }
@@ -72,7 +82,7 @@ export default function StudentGate({ subject, children }: { subject: Subject; c
       </div>
     );
   }
-  if (info.required && !info.student && !info.teacher) return <SignInForm onDone={signedIn} />;
+  if (!info.student && (wantsLogin || (info.required && !info.teacher))) return <SignInForm onDone={signedIn} />;
 
   const { student } = info;
   const own = student ? subjects.filter((item) => student.className.startsWith(item.grade)) : subjects;

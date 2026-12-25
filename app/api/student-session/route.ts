@@ -15,7 +15,8 @@ export async function GET(request: Request) {
     const required = await isStudentLoginRequired();
     const info: StudentSessionInfo = {
       required,
-      student: required ? await getSignedInStudent(request) : null,
+      // Also while sign-in is off: a test account may have come in through "?dang-nhap".
+      student: await getSignedInStudent(request),
       teacher: await isTeacherAuthenticated(),
     };
     return reply(info);
