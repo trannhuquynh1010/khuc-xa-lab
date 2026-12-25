@@ -303,3 +303,10 @@
   .ck-module-card { grid-template-columns: 44px 1fr; }
   .ck-module-go { display: none; }
 }
+
+.ck-collected { display: grid; gap: 4px; margin: 8px 0 12px; padding: 12px 14px; border: 1.5px solid var(--ink); border-radius: 14px; background: #fff0e0; }
+.ck-collected strong { font-size: 1.1rem; }
+.ck-rank { margin: 6px 0; padding: 8px 12px; border-radius: 12px; background: #eef2ff; font-weight: 700; }
+.ck-rank.in { background: #fff3b0; }
+.ck-dot:disabled { cursor: default; }
+.ckd-actions { display: flex; flex-wrap: wrap; gap: 8px; }

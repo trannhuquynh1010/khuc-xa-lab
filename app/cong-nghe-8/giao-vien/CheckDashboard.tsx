@@ -1,17 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { BONUS_TOP, QTYPE_LABEL, itemPoints, rankPassed, summarizeItems, type AttemptItems, type CheckModule } from "@/lib/cn8-checks";
+import { BONUS_TOP, QTYPE_LABEL, itemPoints, rankBest, summarizeItems, type AttemptItems, type CheckModule } from "@/lib/cn8-checks";
 import { checkModules } from "@/lib/cn8-modules";
 import { isCbClass } from "@/lib/cn-classbook";
 
-type Row = { learnerId: string; learnerName: string; attempt: number; items: AttemptItems; score: number; complete: boolean; best: number; passedAt: string | null; createdAt: string; updatedAt: string };
+type Row = { learnerId: string; learnerName: string; attempt: number; items: AttemptItems; score: number; complete: boolean; best: number; passedAt: string | null; bestAt: string | null; createdAt: string; updatedAt: string };
 type Count = { moduleKey: string; count: number; passed: number };
 type Student = { code: string; name: string; className: string; stt: number };
 
 const OTHER = "Khác";
 const ACTIVE_MS = 3 * 60_000;
-const minutes = (from: string, to: string) => Math.max(1, Math.round((Date.parse(to) - Date.parse(from)) / 60_000));
+const clock = (s: string) => new Date(s).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
 
 /** Trạng thái một em: chưa vào, đang làm đề mấy, xong đề mấy, đúng hết. */
 function statusOf(mod: CheckModule, row: Row | undefined, now: number) {
@@ -36,6 +36,7 @@ export default function CheckDashboard({ initialModule }: { initialModule?: stri
   const [now, setNow] = useState(0);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [collected, setCollected] = useState<Record<string, string>>({});
   const [counts, setCounts] = useState<Count[]>([]);
   const [error, setError] = useState("");
   const [loadedAt, setLoadedAt] = useState("");
@@ -50,6 +51,7 @@ export default function CheckDashboard({ initialModule }: { initialModule?: stri
       setCounts(data.counts);
       setRows(data.rows);
       setStudents(data.students ?? []);
+      setCollected(data.collected ?? {});
       setNow(Date.now());
       setError("");
       setLoadedAt(new Date().toLocaleTimeString("vi-VN"));
@@ -65,7 +67,7 @@ export default function CheckDashboard({ initialModule }: { initialModule?: stri
   }, [load]);
 
   const classOf = new Map(students.map((s) => [s.code, s.className]));
-  const rank = rankPassed(allRows.map((r) => ({ learnerId: r.learnerId, className: classOf.get(r.learnerId) ?? null, passedAt: r.passedAt })));
+  const rank = rankBest(allRows.map((r) => ({ ...r, className: classOf.get(r.learnerId) ?? null })));
   const classNames = [...new Set(students.map((s) => s.className))].sort((a, b) => a.localeCompare(b, "vi", { numeric: true }));
   const others = allRows.filter((r) => !classOf.has(r.learnerId));
   if (others.length) classNames.push(OTHER);
@@ -77,6 +79,27 @@ export default function CheckDashboard({ initialModule }: { initialModule?: stri
   const rows = current === OTHER ? others : allRows.filter((r) => classOf.get(r.learnerId) === current);
   const topCount = rows.filter((r) => (rank.get(r.learnerId) ?? 99) <= BONUS_TOP).length;
   const liveCount = rows.filter((r) => now - Date.parse(r.updatedAt) < ACTIVE_MS).length;
+
+  const collectedAt = current === OTHER ? null : collected[current] ?? null;
+  const collect = async (on: boolean) => {
+    const key = on ? "collect" : "reopen";
+    if (on && arm !== key) { setArm(key); window.setTimeout(() => setArm((a) => (a === key ? null : a)), 4000); return; }
+    setArm(null);
+    setBusy(true);
+    setNotice("");
+    try {
+      const res = await fetch("/api/cn8-checks/teacher", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "collect", module: moduleKey, className: current, on }) });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Chưa thực hiện được.");
+      setCollected(data.collected ?? {});
+      setNotice(on ? `Đã thu bài lớp ${current}. Màn hình học sinh sẽ dừng trong vài giây.` : `Đã mở lại bài cho lớp ${current}.`);
+      void load();
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "Chưa thực hiện được.");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const toClassbook = async () => {
     setBusy(true);
@@ -153,7 +176,7 @@ export default function CheckDashboard({ initialModule }: { initialModule?: stri
         <div><strong>{rows.length}{current === OTHER ? "" : `/${roll.length}`}</strong><span>học sinh đã vào làm{liveCount ? ` · ${liveCount} đang làm` : ""}</span></div>
         <div><strong>{finished.length}</strong><span>đã làm xong ít nhất 1 đề</span></div>
         <div className="good"><strong>{passed.length}</strong><span>đúng hết {total}/{total}</span></div>
-        <div className="warn"><strong>{topCount}/{BONUS_TOP}</strong><span>suất +1 đã có chủ (đúng hết sớm nhất)</span></div>
+        <div className="warn"><strong>{topCount}/{BONUS_TOP}</strong><span>suất +1 (10 bạn điểm cao nhất)</span></div>
       </section>
 
       {weakest.length ? (
@@ -188,8 +211,13 @@ export default function CheckDashboard({ initialModule }: { initialModule?: stri
 
       <section className="ck-card">
         <div className="ckd-row">
-          <h2 className="ckd-h">Lớp {current}: từng học sinh</h2>
-          {isCbClass(current) && topCount ? <button type="button" className="ck-btn" disabled={busy} onClick={toClassbook}>{busy ? "Đang ghi…" : `📋 Ghi +1 vào Sổ lớp cho ${topCount} em`}</button> : null}
+          <h2 className="ckd-h">Lớp {current}: từng học sinh{collectedAt ? <span className="ckd-status review"> ⏹ Đã thu bài lúc {clock(collectedAt)}</span> : null}</h2>
+          <div className="ckd-actions">
+            {current === OTHER ? null : collectedAt
+              ? <button type="button" className="ck-btn" disabled={busy} onClick={() => collect(false)}>Mở lại cho lớp {current}</button>
+              : <button type="button" className={`ck-btn ${arm === "collect" ? "danger" : "primary"}`} disabled={busy} onClick={() => collect(true)}>{arm === "collect" ? `Bấm lần nữa để thu bài lớp ${current}` : `⏹ Thu bài lớp ${current}`}</button>}
+            {isCbClass(current) && topCount ? <button type="button" className="ck-btn" disabled={busy} onClick={toClassbook}>{`📋 Ghi +1 vào Sổ lớp cho ${topCount} em`}</button> : null}
+          </div>
         </div>
         {notice ? <p className="ckd-notice" role="status">{notice}</p> : null}
         <div className="ckd-table-wrap">
@@ -198,7 +226,7 @@ export default function CheckDashboard({ initialModule }: { initialModule?: stri
               <tr>
                 <th>STT</th><th>Học sinh</th><th>Trạng thái</th><th>Đề số</th>
                 {mod.slots.map((s, i) => <th key={s.id} title={s.skill}>{i + 1}</th>)}
-                <th>Điểm đề</th><th>Cao nhất</th><th>Đúng hết sau</th><th>Điểm cộng</th><th />
+                <th>Điểm đề</th><th>Cao nhất</th><th>Đạt lúc</th><th>Xếp hạng</th><th />
               </tr>
             </thead>
             <tbody>
@@ -220,7 +248,7 @@ export default function CheckDashboard({ initialModule }: { initialModule?: stri
                     })}
                     <td>{r ? (r.complete ? r.score : "…") : ""}</td>
                     <td>{r ? <b>{r.best}</b> : ""}</td>
-                    <td>{r?.passedAt ? <span title={`Đúng hết lúc ${when(r.passedAt)}`}>{minutes(r.createdAt, r.passedAt)} phút</span> : ""}</td>
+                    <td>{r && r.best > 0 ? <span title={`Đạt điểm cao nhất lúc ${when(r.bestAt ?? r.updatedAt)}`}>{clock(r.bestAt ?? r.updatedAt)}</span> : ""}</td>
                     <td>{k ? (k <= BONUS_TOP ? <span className="ckd-status bonus">+1 · thứ {k}</span> : <span className="ckd-status doing">thứ {k}</span>) : ""}</td>
                     <td>{r ? <button type="button" className={`ckd-mini ${arm === r.learnerId ? "danger" : ""}`} onClick={() => reset(r.learnerId)}>{arm === r.learnerId ? "Bấm lần nữa để xoá" : "Xoá"}</button> : null}</td>
                   </tr>
@@ -230,7 +258,7 @@ export default function CheckDashboard({ initialModule }: { initialModule?: stri
             </tbody>
           </table>
         </div>
-        <p className="ckd-key"><span className="cell ok">✓</span> đúng ngay · <span className="cell retry">½</span> sửa rồi đúng · <span className="cell bad">✗</span> xem đáp án · <span className="cell try">…</span> đang làm. “Đang làm” có chấm xanh: em vừa trả lời trong 3 phút qua. +1 cho {BONUS_TOP} bạn đầu tiên trong lớp đúng hết cả {total} câu (tính theo lúc đúng hết; “Đúng hết sau” là số phút từ lúc mở đề 1). Xoá kết quả một em thì thứ tự các bạn sau được tính lại.</p>
+        <p className="ckd-key"><span className="cell ok">✓</span> đúng ngay · <span className="cell retry">½</span> sửa rồi đúng · <span className="cell bad">✗</span> xem đáp án · <span className="cell try">…</span> đang làm. “Đang làm” có chấm xanh: em vừa trả lời trong 3 phút qua. Xếp hạng theo điểm cao nhất qua các đề; bằng điểm thì ai đạt sớm hơn (cột “Đạt lúc”) xếp trên. {BONUS_TOP} bạn đầu bảng được +1. Thu bài: đề đang làm của cả lớp được chấm luôn, câu chưa làm tính 0 điểm; học sinh không làm tiếp được cho đến khi cô mở lại.</p>
         {rows.length ? (
           <button type="button" className={`ck-btn ${arm === "*" ? "danger" : ""}`} onClick={() => reset()}>
             {arm === "*" ? `Bấm lần nữa để xoá kết quả module ${mod.order} của MỌI lớp` : "Xoá toàn bộ kết quả module này (mọi lớp)"}

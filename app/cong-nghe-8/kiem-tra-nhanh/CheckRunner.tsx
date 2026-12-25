@@ -60,8 +60,10 @@ export default function CheckRunner({ moduleKey }: { moduleKey: string }) {
   const [answers, setAnswers] = useState<Record<string, unknown>>({});
   const [current, setCurrent] = useState(0);
   const [save, setSave] = useState<SaveState>("idle");
-  // Thứ tự trong lớp đúng hết (chỉ có khi đăng nhập trên web).
+  // Thứ hạng trong lớp theo điểm cao nhất (chỉ có khi đăng nhập trên web).
   const [rank, setRank] = useState<number | null>(null);
+  // Cô bấm "Thu bài" cho lớp: dừng làm, chỉ xem tổng kết.
+  const [collected, setCollected] = useState(false);
   const pending = useRef<Progress | null>(null);
   const suspendRef = useRef<string>("");
 
@@ -109,6 +111,7 @@ export default function CheckRunner({ moduleKey }: { moduleKey: string }) {
           const data = await res.json();
           if (res.ok && data.seed) p = { seed: data.seed, attempt: data.attempt, items: data.items ?? {}, best: data.best ?? 0, passed: Boolean(data.passed) };
           if (res.ok && typeof data.rank === "number") setRank(data.rank);
+          if (res.ok && data.collected === true) setCollected(true);
         } catch { /* bắt đầu đề mới */ }
       } else if (mode === "scorm") {
         // Trong Canvas: tiến độ nằm ở Canvas (cmi.suspend_data), web không lưu gì.
@@ -140,8 +143,14 @@ export default function CheckRunner({ moduleKey }: { moduleKey: string }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ module: mod.key, learnerId: learner.id, learnerName: learner.name, seed: data.seed, attempt: data.attempt, items: data.items }),
       });
-      if (!res.ok) throw new Error();
       const reply = await res.json().catch(() => null);
+      if (res.status === 403 && reply?.collected) {
+        pending.current = null;
+        setCollected(true);
+        setSave("idle");
+        return;
+      }
+      if (!res.ok) throw new Error();
       if (typeof reply?.rank === "number") setRank(reply.rank);
       if (pending.current === data) pending.current = null;
       setSave("saved");
@@ -155,6 +164,31 @@ export default function CheckRunner({ moduleKey }: { moduleKey: string }) {
     const t = window.setTimeout(() => { void flush(); }, 5000);
     return () => window.clearTimeout(t);
   }, [save, flush]);
+
+  /* ---------- hỏi định kì: cô đã thu bài chưa, em đang đứng thứ mấy */
+  useEffect(() => {
+    if (mode !== "account" || !learner) return;
+    const poll = async () => {
+      try {
+        const res = await studentFetch(`/api/cn8-checks?${new URLSearchParams({ module: mod.key, learnerId: learner.id, status: "1" })}`, { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (typeof data.rank === "number") setRank(data.rank);
+        if (data.collected === true && !collected) {
+          setCollected(true);
+          setProg((p) => (p ? { ...p, best: Math.max(p.best, Number(data.best) || 0) } : p));
+          window.scrollTo({ top: 0 });
+        } else if (data.collected === false && collected) {
+          // Cô mở lại: đề bị thu đã được chấm xong, em làm đề mới được.
+          setCollected(false);
+          setProg((p) => (p ? { ...p, best: Math.max(p.best, Number(data.best) || 0) } : p));
+          setCurrent(Number.MAX_SAFE_INTEGER);
+        }
+      } catch { /* thử lại lần sau */ }
+    };
+    const iv = window.setInterval(poll, 5000);
+    return () => window.clearInterval(iv);
+  }, [mode, learner, collected, mod.key]);
 
   const commit = (next: Progress) => {
     setProg(next);
@@ -202,6 +236,10 @@ export default function CheckRunner({ moduleKey }: { moduleKey: string }) {
     return <section className="ck-card"><p className="ck-muted">Đang mở bài…</p></section>;
   }
 
+  if (!prog && collected) {
+    return <section className="ck-card ck-start"><h2>⏹ Cô đã thu bài</h2><p>Em chưa làm bài này nên không có điểm.</p></section>;
+  }
+
   if (!prog) {
     return (
       <section className="ck-card ck-start">
@@ -209,7 +247,8 @@ export default function CheckRunner({ moduleKey }: { moduleKey: string }) {
         <ul className="ck-rules">
           <li><b>{mod.slots.length} câu</b>, nhiều kiểu: chọn đáp án, bấm vào hình, kéo thước, xếp thẻ, đúng/sai, điền lên hình, vẽ trên lưới.</li>
           <li>Trả lời sai: đọc gợi ý và sửa thêm 1 lần (câu vẽ được sửa 2 lần) – sửa rồi mới đúng chỉ được ½ điểm câu đó.</li>
-          <li><b>Đúng hết tất cả các câu ngay lần đầu</b> (câu vẽ: trong 2 lần kiểm tra). <b>{BONUS_TOP} bạn đúng hết sớm nhất mỗi lớp được +1</b> điểm cộng tại lớp.</li>
+          <li>Được làm nhiều đề, lấy <b>điểm cao nhất</b> để xếp hạng. <b>{BONUS_TOP} bạn điểm cao nhất mỗi lớp được +1</b> điểm cộng tại lớp (bằng điểm thì ai đạt sớm hơn xếp trên).</li>
+          <li>Khi cô bấm <b>Thu bài</b>, bài đang làm dừng lại và được chấm luôn; câu chưa làm tính 0 điểm.</li>
           <li>Chưa đúng hết? Làm xong đề thì bấm <b>Làm đề mới</b> – mỗi đề một khác, điểm cao nhất được giữ lại.</li>
         </ul>
         {mode === "practice" ? <p className="ck-note-box">Em đang làm thử: kết quả chỉ lưu trên máy này và <b>không tính điểm cộng</b>. Muốn được điểm cộng, hãy vào bài từ Module trên Canvas hoặc <a href="?dang-nhap">đăng nhập bằng mã số học sinh</a>.</p> : null}
@@ -219,21 +258,22 @@ export default function CheckRunner({ moduleKey }: { moduleKey: string }) {
   }
 
   const sum = summarizeItems(mod, prog.items);
-  const onSummary = current >= paper.length;
+  const onSummary = collected || current >= paper.length;
+  const rankText = rank ? (rank <= BONUS_TOP ? `Em đang đứng thứ ${rank} trong lớp → trong nhóm ${BONUS_TOP} bạn được +1.` : `Em đang đứng thứ ${rank} trong lớp. ${BONUS_TOP} bạn điểm cao nhất được +1.`) : "";
 
   return (
     <div className="ck-run">
       <div className="ck-progress">
         <div className="ck-who">
           <strong>{learner?.name || "Luyện tập (ngoài Canvas)"}</strong>
-          <span>Đề số {prog.attempt}{prog.passed ? (rank ? ` · ĐÚNG HẾT · THỨ ${rank} TRONG LỚP${rank <= BONUS_TOP ? " · +1 ✓" : ""}` : " · ĐÃ ĐÚNG HẾT ✓") : ""}</span>
+          <span>Đề số {prog.attempt}{collected ? " · ĐÃ THU BÀI" : ""}{rank ? ` · THỨ ${rank} TRONG LỚP${rank <= BONUS_TOP ? " (+1)" : ""}` : ""}</span>
         </div>
         <nav className="ck-dots" aria-label="Các câu hỏi">
           {paper.map((q, i) => {
             const r = prog.items[q.id];
             const p = itemPoints(q.type, r);
             const st = !r ? "" : p === 1 ? "ok" : r.ok ? "retry" : r.revealed ? "bad" : "try";
-            return <button key={q.id} type="button" className={`ck-dot ${st} ${i === current ? "cur" : ""}`} onClick={() => setCurrent(i)} aria-label={`Câu ${i + 1}`}>{i + 1}</button>;
+            return <button key={q.id} type="button" disabled={collected} className={`ck-dot ${st} ${i === current && !collected ? "cur" : ""}`} onClick={() => setCurrent(i)} aria-label={`Câu ${i + 1}`}>{i + 1}</button>;
           })}
           <button type="button" className={`ck-dot sum ${onSummary ? "cur" : ""}`} onClick={() => setCurrent(paper.length)} aria-label="Tổng kết">★</button>
         </nav>
@@ -261,34 +301,41 @@ export default function CheckRunner({ moduleKey }: { moduleKey: string }) {
       ) : (
         <section className={`ck-card ck-summary ${sum.complete ? (sum.perfect ? "ready" : "review") : ""}`}>
           <small>TỔNG KẾT · ĐỀ SỐ {prog.attempt}</small>
+          {collected ? (
+            <div className="ck-collected" role="status">
+              <strong>⏹ Cô đã thu bài</strong>
+              <span>Điểm đề này: <b>{sum.score}</b>/100{sum.complete ? "" : ` (còn ${sum.total - sum.solved} câu chưa làm, tính 0 điểm)`}.</span>
+            </div>
+          ) : null}
           {sum.complete && sum.perfect ? (
             <div className="ck-win" role="status">
               <strong>🎉 Đúng hết {sum.total}/{sum.total} câu!</strong>
-              <span>{mode === "scorm" ? <>Kết quả đã gửi lên Canvas. {BONUS_TOP} bạn đúng hết sớm nhất lớp được <b>+1</b>.</> : mode === "account" ? (rank ? (rank <= BONUS_TOP ? <>Em là bạn thứ <b>{rank}</b> trong lớp đúng hết → em được <b>+1 điểm cộng</b>.</> : <>Em là bạn thứ <b>{rank}</b> trong lớp đúng hết. Chỉ {BONUS_TOP} bạn sớm nhất được +1, lần sau em cố nhanh hơn nhé!</>) : <>Kết quả đã lưu cho cô.</>) : <>Giỏi lắm! (Bài làm khi chưa đăng nhập không được ghi điểm cộng.)</>}</span>
+              <span>{mode === "scorm" ? <>Kết quả đã gửi lên Canvas.</> : mode === "account" ? <>Kết quả đã lưu cho cô.</> : <>Giỏi lắm! (Bài làm khi chưa đăng nhập không được ghi điểm cộng.)</>}</span>
             </div>
-          ) : (
+          ) : collected ? null : (
             <h2>Điểm đề này: {sum.complete ? sum.score : "…"} / 100 · đúng trọn {sum.full}/{sum.total} câu</h2>
           )}
-          {!sum.complete ? (
+          {collected ? null : !sum.complete ? (
             <p>Em còn {sum.total - sum.solved} câu chưa xong. Bấm số câu ở trên để làm tiếp.</p>
           ) : !sum.perfect ? (
-            <p>{prog.passed ? "Em đã đúng hết ở đề trước. " : `Chưa đúng hết. ${BONUS_TOP} bạn đúng hết sớm nhất lớp được +1, em làm đề mới ngay nhé. `}Đọc lại giải thích ở các câu màu cam/đỏ, rồi làm một đề mới.</p>
+            <p>{prog.passed ? "Em đã đúng hết ở đề trước. " : "Chưa đúng hết. Làm đề mới để nâng điểm cao nhất nhé. "}Đọc lại giải thích ở các câu màu cam/đỏ, rồi làm một đề mới.</p>
           ) : null}
-          <p className="ck-muted">Điểm cao nhất: <b>{prog.best}</b>/100{prog.passed ? (rank && rank <= BONUS_TOP ? " · Được +1 ✓" : " · Đã đúng hết ✓") : ""}</p>
+          <p className="ck-muted">Điểm cao nhất: <b>{prog.best}</b>/100{prog.passed ? " · Đã có lần đúng hết ✓" : ""}</p>
+          {rankText ? <p className={`ck-rank ${rank && rank <= BONUS_TOP ? "in" : ""}`}>{rankText}{collected ? "" : " Thứ hạng còn đổi cho đến khi cô thu bài."}</p> : null}
           <ul className="ck-sum-list">
             {paper.map((q, i) => {
               const r = prog.items[q.id];
               const p = itemPoints(q.type, r);
               return (
                 <li key={q.id} className={!r ? "" : p === 1 ? "ok" : r.ok ? "retry" : "bad"}>
-                  <button type="button" onClick={() => setCurrent(i)}>Câu {i + 1}</button>
+                  <button type="button" disabled={collected} onClick={() => setCurrent(i)}>Câu {i + 1}</button>
                   <span>{q.skill}</span>
                   <em>{!r ? "chưa làm" : p === 1 ? "đúng" : r.ok ? "sửa rồi đúng (½)" : r.revealed ? "đã xem đáp án" : "đang làm"}</em>
                 </li>
               );
             })}
           </ul>
-          {sum.complete ? <button type="button" className={`ck-btn ${sum.perfect ? "" : "primary"}`} onClick={start}>{sum.perfect ? "Luyện thêm một đề khác" : "Làm đề mới →"}</button> : null}
+          {sum.complete && !collected ? <button type="button" className={`ck-btn ${sum.perfect ? "" : "primary"}`} onClick={start}>{sum.perfect ? "Luyện thêm một đề khác" : "Làm đề mới →"}</button> : null}
         </section>
       )}
     </div>

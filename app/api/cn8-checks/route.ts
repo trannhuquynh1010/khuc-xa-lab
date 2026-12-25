@@ -1,28 +1,32 @@
 import { NextResponse } from "next/server";
-import { rankPassed, sanitizeItems, summarizeItems } from "@/lib/cn8-checks";
+import { rankBest, sanitizeItems, summarizeItems } from "@/lib/cn8-checks";
 import { getCheckModule } from "@/lib/cn8-modules";
-import { getCn8Result, listCn8Results, saveCn8Result } from "@/lib/cn8-db";
+import { getCn8Result, isCollected, listCn8Results, saveCn8Result } from "@/lib/cn8-db";
 import { listRoster } from "@/lib/student-db";
 import { getCurrentSchoolYear } from "@/lib/school-years";
 import { isLessonOpen } from "@/lib/lesson-settings";
 import { isTeacherAuthenticated } from "@/lib/auth";
 import { getSignedInStudent, refuseOtherStudent } from "@/lib/student-auth";
 
-/** Em là bạn thứ mấy trong lớp đúng hết (chỉ khi đăng nhập bằng mã số học sinh). */
-async function classRank(request: Request, moduleKey: string, learnerId: string) {
-  const student = await getSignedInStudent(request);
-  if (!student || student.code !== learnerId) return null;
-  const year = getCurrentSchoolYear();
-  const [rows, roster] = await Promise.all([listCn8Results(year, moduleKey), listRoster(year)]);
-  const classOf = new Map(roster.map((s) => [s.code, s.className]));
-  return rankPassed(rows.map((r) => ({ learnerId: r.learnerId, className: classOf.get(r.learnerId) ?? null, passedAt: r.passedAt }))).get(learnerId) ?? null;
-}
-
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const noStore = { "Cache-Control": "no-store, max-age=0" };
 const learnerOk = (v: unknown): v is string => typeof v === "string" && /^[\w.@:-]{1,64}$/.test(v);
+
+/** Lớp của em đang đăng nhập bằng mã số (bài làm trong Canvas không có lớp). */
+async function classOfLearner(request: Request, learnerId: string) {
+  const student = await getSignedInStudent(request);
+  return student && student.code === learnerId ? student.className : null;
+}
+
+/** Em đang đứng thứ mấy trong lớp theo điểm cao nhất. */
+async function classRank(moduleKey: string, learnerId: string) {
+  const year = getCurrentSchoolYear();
+  const [rows, roster] = await Promise.all([listCn8Results(year, moduleKey), listRoster(year)]);
+  const classOf = new Map(roster.map((s) => [s.code, s.className]));
+  return rankBest(rows.map((r) => ({ ...r, className: classOf.get(r.learnerId) ?? null }))).get(learnerId) ?? null;
+}
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -32,10 +36,14 @@ export async function GET(request: Request) {
   try {
     const refusal = await refuseOtherStudent(request, { code: learnerId });
     if (refusal) return refusal;
-    const row = await getCn8Result(getCurrentSchoolYear(), mod.key, learnerId);
-    if (!row) return NextResponse.json({ seed: 0 }, { headers: noStore });
-    const rank = row.passedAt ? await classRank(request, mod.key, learnerId) : null;
-    return NextResponse.json({ seed: row.seed, attempt: row.attempt, items: row.items, best: row.best, passed: Boolean(row.passedAt), rank }, { headers: noStore });
+    const year = getCurrentSchoolYear();
+    const className = await classOfLearner(request, learnerId);
+    const [row, collected] = await Promise.all([getCn8Result(year, mod.key, learnerId), className ? isCollected(year, mod.key, className) : false]);
+    const rank = row && row.best > 0 && className ? await classRank(mod.key, learnerId) : null;
+    // "?status=1": trang làm bài hỏi định kì xem cô đã thu bài chưa.
+    if (searchParams.has("status")) return NextResponse.json({ collected, rank, best: row?.best ?? 0 }, { headers: noStore });
+    if (!row) return NextResponse.json({ seed: 0, collected }, { headers: noStore });
+    return NextResponse.json({ seed: row.seed, attempt: row.attempt, items: row.items, best: row.best, passed: Boolean(row.passedAt), rank, collected }, { headers: noStore });
   } catch (error) {
     console.error("CN8 check load error", error);
     return NextResponse.json({ error: "Chưa tải được bài làm." }, { status: 500 });
@@ -53,17 +61,20 @@ export async function POST(request: Request) {
     const refusal = await refuseOtherStudent(request, { code: body.learnerId });
     if (refusal) return refusal;
     if (!(await isLessonOpen(`cn8-${mod.key}`)) && !(await isTeacherAuthenticated())) return NextResponse.json({ error: "Cô đã đóng bài này." }, { status: 403 });
+    const year = getCurrentSchoolYear();
+    const className = await classOfLearner(request, body.learnerId);
+    if (className && (await isCollected(year, mod.key, className))) return NextResponse.json({ error: "Cô đã thu bài.", collected: true }, { status: 403, headers: noStore });
     if (JSON.stringify(body.items ?? {}).length > 40_000) return NextResponse.json({ error: "Dữ liệu quá lớn." }, { status: 400 });
     const items = sanitizeItems(mod, body.items);
     if (!items) return NextResponse.json({ error: "Dữ liệu bài làm không hợp lệ." }, { status: 400 });
     const learnerName = typeof body.learnerName === "string" ? body.learnerName.normalize("NFC").trim().slice(0, 80) : "";
     const sum = summarizeItems(mod, items);
     const saved = await saveCn8Result({
-      schoolYear: getCurrentSchoolYear(), moduleKey: mod.key, learnerId: body.learnerId, learnerName,
+      schoolYear: year, moduleKey: mod.key, learnerId: body.learnerId, learnerName,
       attempt, seed, items, score: sum.score, complete: sum.complete, perfect: sum.complete && sum.perfect,
     });
-    const rank = saved?.passedAt ? await classRank(request, mod.key, body.learnerId) : null;
-    return NextResponse.json({ ok: true, score: sum.score, rank }, { headers: noStore });
+    const rank = saved && saved.best > 0 && className ? await classRank(mod.key, body.learnerId) : null;
+    return NextResponse.json({ ok: true, score: sum.score, best: saved?.best ?? 0, rank }, { headers: noStore });
   } catch (error) {
     console.error("CN8 check save error", error);
     return NextResponse.json({ error: "Chưa lưu được. Đang thử lại…" }, { status: 500 });

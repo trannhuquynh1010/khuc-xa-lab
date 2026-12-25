@@ -36,6 +36,18 @@ async function ensureTable() {
           PRIMARY KEY (school_year, module_key, learner_id)
         )
       `;
+      // Lúc đạt điểm cao nhất: bằng điểm thì ai đạt sớm hơn xếp trên.
+      await sql`ALTER TABLE cn8_scorm_results ADD COLUMN IF NOT EXISTS best_at TIMESTAMPTZ`;
+      // Cô thu bài theo từng lớp: sau thời điểm này học sinh lớp đó không nộp thêm được.
+      await sql`
+        CREATE TABLE IF NOT EXISTS cn8_collect (
+          school_year TEXT NOT NULL,
+          module_key TEXT NOT NULL,
+          class_name TEXT NOT NULL,
+          collected_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          PRIMARY KEY (school_year, module_key, class_name)
+        )
+      `;
     })().catch((error) => {
       ready = null;
       throw error;
@@ -54,6 +66,7 @@ export type Cn8ResultRow = {
   complete: boolean;
   best: number;
   passedAt: string | null;
+  bestAt: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -69,6 +82,7 @@ function toRow(r: Record<string, unknown>): Cn8ResultRow {
     complete: r.complete === true,
     best: Number(r.best),
     passedAt: r.passed_at ? new Date(String(r.passed_at)).toISOString() : null,
+    bestAt: r.best_at ? new Date(String(r.best_at)).toISOString() : null,
     createdAt: new Date(String(r.created_at)).toISOString(),
     updatedAt: new Date(String(r.updated_at)).toISOString(),
   };
@@ -92,9 +106,10 @@ export async function saveCn8Result(input: {
   const sql = getSql();
   const best = input.complete ? input.score : 0;
   const rows = await sql`
-    INSERT INTO cn8_scorm_results (school_year, module_key, learner_id, learner_name, attempt, seed, items, score, complete, best, passed_at)
+    INSERT INTO cn8_scorm_results (school_year, module_key, learner_id, learner_name, attempt, seed, items, score, complete, best, passed_at, best_at)
     VALUES (${input.schoolYear}, ${input.moduleKey}, ${input.learnerId}, ${input.learnerName}, ${input.attempt}, ${input.seed},
-      ${JSON.stringify(input.items)}::jsonb, ${input.score}, ${input.complete}, ${best}, ${input.perfect ? new Date().toISOString() : null})
+      ${JSON.stringify(input.items)}::jsonb, ${input.score}, ${input.complete}, ${best}, ${input.perfect ? new Date().toISOString() : null},
+      ${best > 0 ? new Date().toISOString() : null})
     ON CONFLICT (school_year, module_key, learner_id) DO UPDATE SET
       learner_name = CASE WHEN EXCLUDED.learner_name <> '' THEN EXCLUDED.learner_name ELSE cn8_scorm_results.learner_name END,
       attempt = EXCLUDED.attempt,
@@ -103,6 +118,7 @@ export async function saveCn8Result(input: {
       score = EXCLUDED.score,
       complete = EXCLUDED.complete,
       best = GREATEST(cn8_scorm_results.best, EXCLUDED.best),
+      best_at = CASE WHEN EXCLUDED.best > cn8_scorm_results.best THEN NOW() ELSE cn8_scorm_results.best_at END,
       passed_at = COALESCE(cn8_scorm_results.passed_at, EXCLUDED.passed_at),
       updated_at = NOW()
     WHERE EXCLUDED.attempt >= cn8_scorm_results.attempt
@@ -142,4 +158,47 @@ export async function deleteCn8Results(schoolYear: string, moduleKey: string, le
   } else {
     await sql`DELETE FROM cn8_scorm_results WHERE school_year = ${schoolYear} AND module_key = ${moduleKey}`;
   }
+}
+
+/* ---------- thu bài theo lớp ---------- */
+
+/** Lớp nào đã bị thu bài module này, lúc nào. */
+export async function listCollected(schoolYear: string, moduleKey: string) {
+  await ensureTable();
+  const rows = await getSql()`SELECT class_name, collected_at FROM cn8_collect WHERE school_year = ${schoolYear} AND module_key = ${moduleKey}`;
+  return Object.fromEntries(rows.map((r) => [String(r.class_name), new Date(String(r.collected_at)).toISOString()])) as Record<string, string>;
+}
+
+export async function isCollected(schoolYear: string, moduleKey: string, className: string) {
+  await ensureTable();
+  const rows = await getSql()`SELECT 1 FROM cn8_collect WHERE school_year = ${schoolYear} AND module_key = ${moduleKey} AND class_name = ${className}`;
+  return rows.length > 0;
+}
+
+/**
+ * Thu bài: chốt đề đang làm của cả lớp (câu chưa làm tính 0 điểm), điểm đề
+ * này cao hơn thì thành điểm cao nhất. Mở lại thì học sinh làm tiếp được.
+ */
+export async function setCollected(schoolYear: string, moduleKey: string, className: string, on: boolean) {
+  await ensureTable();
+  const sql = getSql();
+  if (!on) {
+    await sql`DELETE FROM cn8_collect WHERE school_year = ${schoolYear} AND module_key = ${moduleKey} AND class_name = ${className}`;
+    return;
+  }
+  await sql.transaction([
+    sql`
+      INSERT INTO cn8_collect (school_year, module_key, class_name) VALUES (${schoolYear}, ${moduleKey}, ${className})
+      ON CONFLICT (school_year, module_key, class_name) DO UPDATE SET collected_at = NOW()
+    `,
+    sql`
+      UPDATE cn8_scorm_results SET
+        complete = TRUE,
+        best = GREATEST(best, score),
+        best_at = CASE WHEN score > best THEN NOW() ELSE best_at END,
+        updated_at = NOW()
+      WHERE school_year = ${schoolYear} AND module_key = ${moduleKey} AND NOT complete
+        AND learner_id IN (SELECT student_code FROM students WHERE school_year = ${schoolYear} AND class_name = ${className})
+    `,
+  ]);
 }

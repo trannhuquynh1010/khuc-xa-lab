@@ -748,17 +748,26 @@ const m3: Slot[] = [
     },
   },
   {
-    id: "ve-khuat", type: "grid", skill: "Vẽ hình chiếu có cạnh khuất", about: "Vẽ hình chiếu có nét đứt của vật thể ghép khối",
+    id: "ve-khuat", type: "grid", skill: "Vẽ cạnh khuất lên hình chiếu", about: "Hình chiếu đã vẽ sẵn nét thấy, vẽ thêm các nét đứt",
     make: (r) => {
-      const { v, ask } = hiddenObjectWithView(r);
+      // Chọn vật thể có ít nét khuất (1–2 đoạn) cho nhanh; nét thấy vẽ sẵn, em chỉ thêm nét đứt.
+      let pick0 = hiddenObjectWithView(r);
+      for (let i = 0; i < 40; i++) {
+        const n = viewOf(pick0.v, pick0.ask).segs.filter((sg) => sg.k === "hidden").length;
+        if (n >= 1 && n <= 2) break;
+        pick0 = hiddenObjectWithView(r);
+      }
+      const { v, ask } = pick0;
       const vw = viewOf(v, ask);
-      const expect: GridSeg[] = vw.segs.map((s) => ({ k: s.k as GridStyle, a: [s.a[0] + 2, s.a[1] + 2], b: [s.b[0] + 2, s.b[1] + 2] }));
+      const shift = (sg: (typeof vw.segs)[number]): GridSeg => ({ k: sg.k as GridStyle, a: [sg.a[0] + 2, sg.a[1] + 2], b: [sg.b[0] + 2, sg.b[1] + 2] });
+      const guide = vw.segs.filter((sg) => sg.k !== "hidden").map(shift);
+      const expect = vw.segs.filter((sg) => sg.k === "hidden").map(shift);
       return {
-        type: "grid", cols: vw.w + 5, rows: vw.h + 4, cellLabel: "1 ô = 1 cạnh khối lập phương nhỏ", tools: ["thick", "thin", "hidden", "center"], expect, free: true,
+        type: "grid", cols: vw.w + 4, rows: vw.h + 4, cellLabel: "1 ô = 1 cạnh khối lập phương nhỏ", tools: ["hidden"], guide, expect,
         fig: isoOf(v, 230),
-        prompt: `Vẽ ${VIEW_NAME[ask].toUpperCase()} của vật thể (nhìn ${VIEW_DIR[ask]}), có cả cạnh khuất. Mỗi ô = 1 cạnh khối. Vẽ ở đâu trên lưới cũng được.`,
-        hint: `Hình bao ngoài ${vw.w} × ${vw.h} ô. Vẽ cạnh thấy trước (liền đậm), rồi tìm phần lỗ/rãnh bị che để vẽ nét đứt.`,
-        explain: "Cạnh thấy: nét liền đậm · cạnh bị che: nét đứt mảnh. Đáp án hiện màu xanh trên lưới.",
+        prompt: `${VIEW_NAME[ask].charAt(0).toUpperCase()}${VIEW_NAME[ask].slice(1)} của vật thể (nhìn ${VIEW_DIR[ask]}) đã vẽ sẵn các cạnh thấy. Em chỉ cần VẼ THÊM CÁC CẠNH KHUẤT bằng nét đứt.`,
+        hint: `Có ${expect.length === 1 ? "1 đoạn" : `${expect.length} đoạn`} nét đứt. Tìm phần lỗ/rãnh bị che khi nhìn ${VIEW_DIR[ask]}, rồi kẻ nét đứt đúng chỗ của nó.`,
+        explain: "Cạnh bị che vẽ bằng nét đứt mảnh. Đáp án hiện màu xanh trên lưới.",
       };
     },
   },

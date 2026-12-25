@@ -341,24 +341,25 @@ export function isRollNumber(v: unknown): v is number {
   return typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 60;
 }
 
-/* ---------- điểm cộng: 10 bạn đầu tiên trong lớp đúng hết ---------- */
+/* ---------- điểm cộng: 10 bạn điểm cao nhất mỗi lớp ---------- */
 
 export const BONUS_TOP = 10;
 
+export type RankInput = { learnerId: string; className: string | null; best: number; bestAt: string | null; updatedAt: string };
+
 /**
- * Thứ hạng trong lớp theo thời điểm đúng hết lần đầu (sớm nhất = 1).
- * Xếp theo thời điểm chứ không theo số phút làm bài, để bạn đã được +1
- * không bị bạn làm sau đẩy ra khỏi top 10.
+ * Thứ hạng trong lớp theo điểm cao nhất qua các lần làm (cao hơn xếp trên);
+ * bằng điểm thì ai đạt điểm đó sớm hơn xếp trên. Chỉ xếp các em đã có điểm.
  */
-export function rankPassed(rows: { learnerId: string; className: string | null; passedAt: string | null }[]) {
-  const byClass = new Map<string, { id: string; at: string }[]>();
+export function rankBest(rows: RankInput[]) {
+  const byClass = new Map<string, { id: string; best: number; at: string }[]>();
   for (const r of rows) {
-    if (!r.className || !r.passedAt) continue;
-    byClass.set(r.className, [...(byClass.get(r.className) ?? []), { id: r.learnerId, at: r.passedAt }]);
+    if (!r.className || r.best <= 0) continue;
+    byClass.set(r.className, [...(byClass.get(r.className) ?? []), { id: r.learnerId, best: r.best, at: r.bestAt ?? r.updatedAt }]);
   }
   const rank = new Map<string, number>();
   for (const list of byClass.values()) {
-    list.sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id));
+    list.sort((a, b) => b.best - a.best || a.at.localeCompare(b.at) || a.id.localeCompare(b.id));
     list.forEach((x, i) => rank.set(x.id, i + 1));
   }
   return rank;
