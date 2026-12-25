@@ -8,20 +8,21 @@ import {
   CB_WEEKS,
   POINT_PRESETS,
   REDEEM_COST,
-  REDEEM_MAX,
-  canRedeem,
+  REDEEM_LIMIT,
   defaultWeek,
   displayNames,
   milestone,
+  officialOf,
   summarizePoints,
   weekRange,
   type AttendStatus,
   type CbAttend,
   type CbPoint,
+  type CbQuick,
   type CbStudent,
 } from "@/lib/cn-classbook";
 
-type Book = { students: CbStudent[]; attendance: CbAttend[]; points: CbPoint[] };
+type Book = { students: CbStudent[]; attendance: CbAttend[]; points: CbPoint[]; redeem: Record<string, number>; quick: CbQuick[] };
 type Tab = "lesson" | "attend" | "points" | "board" | "roster";
 
 const TABS: { key: Tab; label: string }[] = [
@@ -134,7 +135,15 @@ export default function ClassBook({ initialClass }: { initialClass?: string }) {
     for (const p of book?.points ?? []) m.set(p.code, [...(m.get(p.code) ?? []), p]);
     return m;
   }, [book]);
-  const summaries = useMemo(() => new Map(students.map((s) => [s.code, summarizePoints(pointsBy.get(s.code) ?? [])])), [students, pointsBy]);
+  const quickBy = useMemo(() => {
+    const m = new Map<string, CbQuick[]>();
+    for (const q of book?.quick ?? []) m.set(q.code, [...(m.get(q.code) ?? []), q]);
+    return m;
+  }, [book]);
+  const summaries = useMemo(
+    () => new Map(students.map((s) => [s.code, summarizePoints(pointsBy.get(s.code) ?? [], quickBy.get(s.code)?.length ?? 0, book?.redeem?.[s.code] ?? null)])),
+    [students, pointsBy, quickBy, book],
+  );
 
   // ---------- thao tác ----------
 
@@ -170,12 +179,11 @@ export default function ClassBook({ initialClass }: { initialClass?: string }) {
     send({ action: "unpoint", className, id: p.id }).catch(fail);
   };
 
-  const redeem = (code: string) => {
-    send({ action: "redeem", className, week, code })
-      .then((d) => {
-        setBook((b) => (b ? { ...b, points: [...b.points, d.point] } : b));
-        setToast("Đã quy đổi 1 điểm chính thức.");
-      })
+  /** Cô nhập số điểm tích cực đem đổi (0 = chưa đổi). */
+  const redeem = (code: string, points: number) => {
+    setBook((b) => (b ? { ...b, redeem: { ...b.redeem, [code]: points }, points: b.points.filter((p) => !(p.code === code && p.kind === "redeem")) } : b));
+    send({ action: "set-redeem", className, code, points })
+      .then(() => setToast(points ? `Đã ghi đổi ${points} điểm tích cực = ${officialOf(points)} điểm chính thức.` : "Đã xoá lượt đổi điểm."))
       .catch(fail);
   };
 
@@ -234,7 +242,7 @@ export default function ClassBook({ initialClass }: { initialClass?: string }) {
           setStatus={setStatus}
           givePoint={givePoint}
           removePoint={removePoint}
-          redeem={redeem}
+          quickBy={quickBy}
         />
       ) : tab === "attend" ? (
         <AttendPanel className={className} subject={subject.label} students={students} attendMap={attendMap} setStatus={setStatus} />
@@ -264,9 +272,9 @@ function LessonPanel(props: {
   setStatus: (codes: string[], s: AttendStatus | null) => void;
   givePoint: (code: string, delta: number, reason: string) => void;
   removePoint: (p: CbPoint) => void;
-  redeem: (code: string) => void;
+  quickBy: Map<string, CbQuick[]>;
 }) {
-  const { className, week, setWeek, students, attendMap, pointsBy, summaries, open, setOpen, setStatus, givePoint, removePoint, redeem } = props;
+  const { className, week, setWeek, students, attendMap, pointsBy, summaries, open, setOpen, setStatus, givePoint, removePoint, quickBy } = props;
   const [custom, setCustom] = useState<{ code: string; delta: string; reason: string } | null>(null);
   const status = (code: string) => attendMap.get(`${week}|${code}`);
   const tally = ATTEND_ORDER.map((k) => ({ k, n: students.filter((s) => status(s.code) === k).length }));
@@ -367,7 +375,7 @@ function LessonPanel(props: {
                   <button type="submit" className="ck-btn primary">Ghi</button>
                 </form>
               ) : null}
-              {isOpen ? <History points={pointsBy.get(s.code) ?? []} sum={sum} onRemove={removePoint} onRedeem={() => redeem(s.code)} /> : null}
+              {isOpen ? <History points={pointsBy.get(s.code) ?? []} quick={quickBy.get(s.code) ?? []} sum={sum} onRemove={removePoint} /> : null}
             </li>
           );
         })}
@@ -376,18 +384,25 @@ function LessonPanel(props: {
   );
 }
 
-function History({ points, sum, onRemove, onRedeem }: { points: CbPoint[]; sum: ReturnType<typeof summarizePoints>; onRemove: (p: CbPoint) => void; onRedeem: () => void }) {
+function History({ points, quick, sum, onRemove }: { points: CbPoint[]; quick: CbQuick[]; sum: ReturnType<typeof summarizePoints>; onRemove: (p: CbPoint) => void }) {
+  const awards = points.filter((p) => p.kind === "award");
   return (
     <div className="cb-history">
       <p>
-        Cộng <b>{sum.plus}</b> · Trừ <b>{sum.minus}</b> · Đã đổi <b>{sum.redeemed}</b>/{REDEEM_MAX} điểm chính thức · Hiện có <b>{sum.balance}</b>
-        {canRedeem(sum) ? (
-          <button type="button" className="ck-btn primary cb-redeem" onClick={onRedeem}>🏆 Đổi {REDEEM_COST} điểm → 1 điểm chính thức</button>
-        ) : null}
+        Cộng ở buổi học <b>{sum.plus}</b> · Kiểm tra nhanh <b>{sum.quick}</b> · Trừ <b>{sum.minus}</b> · Đã đổi <b>{sum.redeemed}</b>
+        {sum.redeemed ? ` (= ${officialOf(sum.redeemed)} điểm chính thức)` : ""} · Hiện có <b>{sum.balance}</b>
+        <small> – nhập số điểm đổi ở tab “Điểm tích cực”.</small>
       </p>
-      {points.length ? (
+      {awards.length || quick.length ? (
         <ul>
-          {[...points].reverse().map((p) => (
+          {quick.map((q) => (
+            <li key={`q${q.order}`}>
+              <span className="cb-hw">KTN</span>
+              <span className="plus">+1</span>
+              <span className="grow">Kiểm tra nhanh {q.order}: {q.title} – đứng thứ {q.rank} lớp (tự cộng)</span>
+            </li>
+          ))}
+          {[...awards].reverse().map((p) => (
             <li key={p.id}>
               <span className="cb-hw">T{p.week}</span>
               <span className={p.delta > 0 ? "plus" : "minus"}>{signed(p.delta)}</span>
@@ -497,15 +512,14 @@ function AttendPanel({ className, subject, students, attendMap, setStatus }: { c
 
 // ---------- Điểm tích cực ----------
 
-function PointsPanel({ className, students, summaries, redeem, openStudent }: { className: string; students: CbStudent[]; summaries: Summaries; redeem: (c: string) => void; openStudent: (c: string) => void }) {
-  const [confirm, setConfirm] = useState<string | null>(null);
+function PointsPanel({ className, students, summaries, redeem, openStudent }: { className: string; students: CbStudent[]; summaries: Summaries; redeem: (c: string, points: number) => void; openStudent: (c: string) => void }) {
   const exportCsv = () => {
     downloadCsv(`DiemTichCuc_${className}_HK2.csv`, [
       [`HÀNH TRÌNH TÍCH LŨY ĐIỂM – LỚP ${className} – HỌC KÌ II`],
-      ["STT", "Họ và tên", ...CB_WEEKS.map((w) => `T${w}`), "Tổng cộng", "Tổng trừ", "Điểm chính thức đã đổi", "Điểm hiện có", "Trạng thái"],
+      ["STT", "Họ và tên", ...CB_WEEKS.map((w) => `T${w}`), "Cộng ở buổi học", "Kiểm tra nhanh", "Tổng trừ", "Điểm tích cực đem đổi", "Điểm chính thức", "Điểm hiện có", "Trạng thái"],
       ...students.map((s) => {
         const sum = summaries.get(s.code)!;
-        return [s.stt, s.name, ...CB_WEEKS.map((w) => sum.byWeek[w] ?? ""), sum.plus, sum.minus, sum.redeemed, sum.balance, milestone(sum.balance).label];
+        return [s.stt, s.name, ...CB_WEEKS.map((w) => sum.byWeek[w] ?? ""), sum.plus, sum.quick, sum.minus, sum.redeemed || "", sum.redeemed ? officialOf(sum.redeemed) : "", sum.balance, milestone(sum.balance).label];
       }),
     ]);
   };
@@ -516,7 +530,7 @@ function PointsPanel({ className, students, summaries, redeem, openStudent }: { 
         <button type="button" className="ck-btn ckd-time" onClick={exportCsv}>⬇ Tải file Excel (CSV)</button>
       </div>
       <p className="ckd-key">
-        Mốc: 1–3 🌱 đang tích lũy · 4–7 🌿 đang tiến bộ · 8–9 ⭐ sắp đạt mốc · {REDEEM_COST} 🏆 đổi được 1 điểm chính thức (tối đa {REDEEM_MAX} lần/HK). Bấm tên để xem lịch sử.
+        <b>Cộng</b> = điểm ghi ở tab Buổi học · <b>KT nhanh</b> = +1 tự động khi em lọt top 10 lớp ở mỗi bài Kiểm tra nhanh trên web · <b>Đổi điểm</b>: cô gõ số điểm tích cực em đem đổi rồi bấm Enter (không cần đủ {REDEEM_COST}; {REDEEM_COST} điểm = 1 điểm chính thức, gõ 0 để xoá). Bấm tên để xem lịch sử.
       </p>
       <div className="ckd-table-wrap">
         <table className="ckd-table">
@@ -525,11 +539,12 @@ function PointsPanel({ className, students, summaries, redeem, openStudent }: { 
               <th>STT</th>
               <th className="cb-left">Họ và tên</th>
               <th>Cộng</th>
+              <th>KT nhanh</th>
               <th>Trừ</th>
+              <th>Đổi điểm</th>
+              <th>Điểm chính thức</th>
               <th>Hiện có</th>
               <th className="cb-left">Tiến độ 0–{REDEEM_COST}</th>
-              <th>Đã đổi</th>
-              <th />
             </tr>
           </thead>
           <tbody>
@@ -541,25 +556,14 @@ function PointsPanel({ className, students, summaries, redeem, openStudent }: { 
                   <td>{s.stt}</td>
                   <td className="cb-left"><button type="button" className="cb-link" onClick={() => openStudent(s.code)}>{s.name}</button></td>
                   <td className="plus">{sum.plus || ""}</td>
+                  <td className="plus">{sum.quick || ""}</td>
                   <td className="minus">{sum.minus || ""}</td>
+                  <td><RedeemInput key={sum.redeemed} value={sum.redeemed} max={Math.max(sum.balance + sum.redeemed, sum.redeemed)} name={s.name} onSave={(v) => redeem(s.code, v)} /></td>
+                  <td>{sum.redeemed ? <b>{officialOf(sum.redeemed)}</b> : ""}</td>
                   <td><b>{sum.balance}</b></td>
                   <td className="cb-left">
                     <span className="cb-prog"><span className={m.tone} style={{ width: `${(Math.min(Math.max(sum.balance, 0), REDEEM_COST) / REDEEM_COST) * 100}%` }} /></span>
                     <small> {m.icon} {m.label}</small>
-                  </td>
-                  <td>{sum.redeemed ? `${sum.redeemed} điểm` : ""}</td>
-                  <td>
-                    {canRedeem(sum) ? (
-                      confirm === s.code ? (
-                        <span className="cb-confirm">
-                          Trừ {REDEEM_COST}, ghi 1 điểm?
-                          <button type="button" className="ckd-mini" onClick={() => { redeem(s.code); setConfirm(null); }}>Đổi</button>
-                          <button type="button" className="ckd-mini" onClick={() => setConfirm(null)}>Thôi</button>
-                        </span>
-                      ) : (
-                        <button type="button" className="ckd-mini cb-gold" onClick={() => setConfirm(s.code)}>🏆 Đổi điểm</button>
-                      )
-                    ) : null}
                   </td>
                 </tr>
               );
@@ -571,6 +575,38 @@ function PointsPanel({ className, students, summaries, redeem, openStudent }: { 
   );
 }
 
+/** Ô nhập số điểm đem đổi: lưu khi bấm Enter hoặc rời ô. */
+function RedeemInput({ value, max, name, onSave }: { value: number; max: number; name: string; onSave: (v: number) => void }) {
+  const [text, setText] = useState(value ? String(value) : "");
+  const [warn, setWarn] = useState("");
+  const save = () => {
+    const v = text.trim() === "" ? 0 : Number(text);
+    if (!Number.isInteger(v) || v < 0 || v > REDEEM_LIMIT) {
+      setWarn("Số nguyên ≥ 0");
+      return;
+    }
+    setWarn(v > max ? `Em chỉ có ${max} điểm` : "");
+    if (v !== value) onSave(v);
+  };
+  return (
+    <span className="cb-redeem-in">
+      <input
+        type="number"
+        min={0}
+        step={1}
+        inputMode="numeric"
+        aria-label={`Số điểm tích cực ${name} đem đổi`}
+        placeholder="–"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={save}
+        onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
+      />
+      {warn ? <small className="minus">{warn}</small> : null}
+    </span>
+  );
+}
+
 // ---------- Bảng vinh danh (chiếu lên lớp) ----------
 
 function BoardPanel({ className, subject, students, summaries }: { className: string; subject: string; students: CbStudent[]; summaries: Summaries }) {
@@ -579,7 +615,7 @@ function BoardPanel({ className, subject, students, summaries }: { className: st
   const bal = (c: string) => summaries.get(c)?.balance ?? 0;
   const ranked = [...students].sort((a, b) => bal(b.code) - bal(a.code) || a.stt - b.stt);
   const top = ranked.filter((s) => bal(s.code) > 0).slice(0, 5);
-  const earned = students.reduce((n, s) => n + (summaries.get(s.code)?.redeemed ?? 0) + (bal(s.code) >= REDEEM_COST ? 1 : 0), 0);
+  const earned = students.filter((s) => (summaries.get(s.code)?.redeemed ?? 0) > 0 || bal(s.code) >= REDEEM_COST).length;
   const positive = students.filter((s) => bal(s.code) > 0).length;
   const total = students.reduce((n, s) => n + Math.max(bal(s.code), 0), 0);
 
@@ -595,7 +631,7 @@ function BoardPanel({ className, subject, students, summaries }: { className: st
       <div className="ckd-kpis">
         <div className="cb-kpi"><b>{students.length}</b><span>Học sinh</span></div>
         <div className="cb-kpi"><b>{positive}</b><span>Đang có điểm tích lũy</span></div>
-        <div className="cb-kpi"><b>{earned}</b><span>Lượt đạt mốc {REDEEM_COST}</span></div>
+        <div className="cb-kpi"><b>{earned}</b><span>Em đã đổi / đạt mốc {REDEEM_COST}</span></div>
         <div className="cb-kpi"><b>{total}</b><span>Điểm tích cực của lớp</span></div>
       </div>
       {top.length ? (
@@ -616,14 +652,14 @@ function BoardPanel({ className, subject, students, summaries }: { className: st
           const red = summaries.get(s.code)?.redeemed ?? 0;
           return (
             <div key={s.code} className="cb-tile">
-              <span className="cb-tile-name">{names.get(s.code)}{red ? <em> {"🏅".repeat(red)}</em> : null}</span>
+              <span className="cb-tile-name">{names.get(s.code)}{red ? <em> 🏅</em> : null}</span>
               <span className="cb-prog"><span className={m.tone} style={{ width: `${(Math.min(Math.max(b, 0), REDEEM_COST) / REDEEM_COST) * 100}%` }} /></span>
               <small>{m.icon} {Math.max(b, 0)}/{REDEEM_COST}</small>
             </div>
           );
         })}
       </div>
-      <p className="ckd-key">Bảng chiếu lên lớp chỉ hiện tên rút gọn và tiến độ; lí do cộng/trừ chỉ giáo viên xem. 🏅 = đã đổi 1 điểm chính thức.</p>
+      <p className="ckd-key">Bảng chiếu lên lớp chỉ hiện tên rút gọn và tiến độ; lí do cộng/trừ chỉ giáo viên xem. 🏅 = đã đổi điểm tích cực thành điểm chính thức.</p>
     </section>
   );
 }

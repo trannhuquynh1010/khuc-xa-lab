@@ -332,3 +332,7 @@ td.ckd-click:hover { outline: 2px solid #8c6cff; outline-offset: -2px; }
 .ckr-status.bad { background: #ffe0dc; }
 .ckr-tabs { margin: 0; }
 .ckr-key { margin: 0; font-size: .8rem; }
+
+.cb-redeem-in { display: inline-grid; gap: 2px; justify-items: center; }
+.cb-redeem-in input { width: 58px; padding: 3px 6px; border: 1.5px solid var(--ink); border-radius: 8px; font: inherit; text-align: center; background: #fffbe8; }
+.cb-redeem-in small { font-size: .68rem; }

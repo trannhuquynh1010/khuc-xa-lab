@@ -78,10 +78,14 @@ export const POINT_PRESETS = [
   { delta: -2, reason: "Thiếu chuẩn bị / chưa hoàn thành" },
 ] as const;
 
-/** 10 điểm tích cực đổi được 1 điểm chính thức, tối đa 2 lần mỗi học kì. */
+/** 10 điểm tích cực quy ra 1 điểm chính thức. Cô tự nhập số điểm đem đổi (không cần đủ 10). */
 export const REDEEM_COST = 10;
-export const REDEEM_MAX = 2;
-export const REDEEM_REASON = "Quy đổi thành 1 điểm chính thức";
+export const REDEEM_LIMIT = 999;
+
+/** Số điểm tích cực đem đổi → điểm chính thức, viết kiểu Việt Nam (0,7). */
+export function officialOf(points: number) {
+  return (Math.round((points / REDEEM_COST) * 100) / 100).toLocaleString("vi-VN");
+}
 
 export type PointKind = "award" | "redeem";
 
@@ -89,25 +93,30 @@ export type CbStudent = { code: string; stt: number; name: string; active: boole
 export type CbAttend = { week: number; code: string; status: AttendStatus };
 export type CbPoint = { id: string; week: number; code: string; delta: number; reason: string; kind: PointKind; createdAt: string };
 
-export type PointSummary = { plus: number; minus: number; redeemed: number; balance: number; byWeek: Record<number, number> };
+/** +1 tự động của bài Kiểm tra nhanh (10 bạn điểm cao nhất lớp), tính thẳng từ kết quả trên web. */
+export type CbQuick = { code: string; order: number; title: string; rank: number };
 
-export function summarizePoints(points: CbPoint[]): PointSummary {
-  const s: PointSummary = { plus: 0, minus: 0, redeemed: 0, balance: 0, byWeek: {} };
+/**
+ * plus: điểm cộng ở buổi học · quick: +1 từ Kiểm tra nhanh · minus: điểm trừ ·
+ * redeemed: số điểm tích cực cô đã đem đổi · balance: còn lại.
+ */
+export type PointSummary = { plus: number; quick: number; minus: number; redeemed: number; balance: number; byWeek: Record<number, number> };
+
+export function summarizePoints(points: CbPoint[], quick = 0, redeemed: number | null = null): PointSummary {
+  const s: PointSummary = { plus: 0, quick, minus: 0, redeemed: 0, balance: 0, byWeek: {} };
+  let legacy = 0; // lượt "đổi 20/10 điểm" kiểu cũ (nút đổi điểm trước đây)
   for (const p of points) {
-    s.balance += p.delta;
     if (p.kind === "redeem") {
-      s.redeemed += 1;
+      legacy += -p.delta;
       continue;
     }
     if (p.delta > 0) s.plus += p.delta;
     else s.minus += -p.delta;
     s.byWeek[p.week] = (s.byWeek[p.week] ?? 0) + p.delta;
   }
+  s.redeemed = redeemed ?? legacy;
+  s.balance = s.plus + s.quick - s.minus - s.redeemed;
   return s;
-}
-
-export function canRedeem(s: PointSummary) {
-  return s.balance >= REDEEM_COST && s.redeemed < REDEEM_MAX;
 }
 
 export function milestone(balance: number) {

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { isTeacherAuthenticated } from "@/lib/auth";
-import { isAttendStatus, isCbClass, isCbWeek, isStudentCode } from "@/lib/cn-classbook";
-import { addPoint, deletePoint, getClassBook, redeemPoint, setAttendance } from "@/lib/cn-classbook-db";
+import { isAttendStatus, isCbClass, isCbWeek, isStudentCode, REDEEM_LIMIT } from "@/lib/cn-classbook";
+import { addPoint, deletePoint, getClassBook, setAttendance, setRedeem } from "@/lib/cn-classbook-db";
 import { getCurrentSchoolYear } from "@/lib/school-years";
 
 export const runtime = "nodejs";
@@ -46,6 +46,14 @@ export async function POST(request: Request) {
       return ok ? NextResponse.json({ ok: true }, { headers: noStore }) : fail("Không tìm thấy.", 404);
     }
 
+    if (action === "set-redeem") {
+      const points = Number(body.points);
+      if (!isStudentCode(body.code)) return fail("Thiếu học sinh.");
+      if (!Number.isInteger(points) || points < 0 || points > REDEEM_LIMIT) return fail("Số điểm đổi phải là số nguyên từ 0.");
+      await setRedeem(year, className, body.code, points);
+      return NextResponse.json({ ok: true }, { headers: noStore });
+    }
+
     if (!isCbWeek(week)) return fail("Tuần không hợp lệ.");
 
     if (action === "attend") {
@@ -65,11 +73,6 @@ export async function POST(request: Request) {
       if (!Number.isInteger(delta) || delta === 0 || Math.abs(delta) > 10) return fail("Số điểm từ −10 đến 10.");
       const point = await addPoint(year, className, week, body.code, delta, reason);
       return NextResponse.json({ ok: true, point }, { headers: noStore });
-    }
-
-    if (action === "redeem") {
-      const point = await redeemPoint(year, className, week, body.code);
-      return point ? NextResponse.json({ ok: true, point }, { headers: noStore }) : fail("Chưa đủ 20 điểm hoặc đã quy đổi tối đa 2 lần.", 409);
     }
 
     return fail("Thao tác không hợp lệ.");

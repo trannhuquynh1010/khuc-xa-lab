@@ -138,6 +138,13 @@ export async function listCn8Results(schoolYear: string, moduleKey: string) {
   return rows.map(toRow);
 }
 
+/** Mọi kết quả trong năm (mọi module) – Sổ lớp dùng để tính +1 Kiểm tra nhanh. */
+export async function listAllCn8Results(schoolYear: string) {
+  await ensureTable();
+  const rows = await getSql()`SELECT * FROM cn8_scorm_results WHERE school_year = ${schoolYear}`;
+  return rows.map((r) => ({ moduleKey: String(r.module_key), ...toRow(r) }));
+}
+
 /** Số học sinh đã làm theo từng module. */
 export async function countCn8Results(schoolYear: string) {
   await ensureTable();

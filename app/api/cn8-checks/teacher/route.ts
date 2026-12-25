@@ -4,9 +4,6 @@ import { getCheckModule } from "@/lib/cn8-modules";
 import { countCn8Results, deleteCn8Results, listCn8Results, listCollected, setCollected } from "@/lib/cn8-db";
 import { getCurrentSchoolYear, isSchoolYear } from "@/lib/school-years";
 import { listRoster } from "@/lib/student-db";
-import { bonusReason, BONUS_TOP, rankBest } from "@/lib/cn8-checks";
-import { defaultWeek, isCbClass } from "@/lib/cn-classbook";
-import { addPointOnce } from "@/lib/cn-classbook-db";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -33,7 +30,7 @@ export async function GET(request: Request) {
 
 /**
  * "collect": thu bài / mở lại một lớp.
- * "to-classbook": ghi +1 vào Sổ lớp cho 10 bạn điểm cao nhất lớp (bấm lại không cộng trùng).
+ * (+1 cho 10 bạn đầu bảng được Sổ lớp tự tính từ kết quả, không cần ghi.)
  */
 export async function POST(request: Request) {
   if (!(await isTeacherAuthenticated())) return NextResponse.json({ error: "Chưa đăng nhập." }, { status: 401 });
@@ -47,14 +44,7 @@ export async function POST(request: Request) {
       await setCollected(schoolYear, mod.key, className, body.on === true);
       return NextResponse.json({ ok: true, collected: await listCollected(schoolYear, mod.key) }, { headers: noStore });
     }
-    if (body?.action !== "to-classbook" || !isCbClass(className)) return NextResponse.json({ error: "Thông tin chưa hợp lệ." }, { status: 400 });
-    const [rows, roster] = await Promise.all([listCn8Results(schoolYear, mod.key), listRoster(schoolYear)]);
-    const classOf = new Map(roster.map((s) => [s.code, s.className]));
-    const rank = rankBest(rows.map((r) => ({ ...r, className: classOf.get(r.learnerId) ?? null })));
-    const codes = rows.filter((r) => classOf.get(r.learnerId) === className && (rank.get(r.learnerId) ?? 99) <= BONUS_TOP).map((r) => r.learnerId);
-    const week = defaultWeek();
-    const added = await addPointOnce(schoolYear, className, week, codes, 1, bonusReason(mod.order));
-    return NextResponse.json({ ok: true, added, top: codes.length, week }, { headers: noStore });
+    return NextResponse.json({ error: "Thao tác không hợp lệ." }, { status: 400 });
   } catch (error) {
     console.error("CN8 teacher action error", error);
     return NextResponse.json({ error: "Chưa thực hiện được. Cô thử lại nhé." }, { status: 500 });

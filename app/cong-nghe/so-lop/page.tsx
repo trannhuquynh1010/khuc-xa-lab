@@ -20,7 +20,7 @@ export default async function ClassBookPage({ searchParams }: { searchParams: Pr
         <Link href="/giao-vien" className="pj-back">← Các môn</Link>
         <p className="eyebrow">GIÁO VIÊN · CÔNG NGHỆ 6 & 8 · HỌC KÌ II</p>
         <h1>Sổ lớp: điểm danh và điểm tích cực</h1>
-        <p>Mỗi tuần một tiết, tuần 23 → 43 (nghỉ Tết tuần 27–28). 10 điểm tích cực đổi được 1 điểm chính thức, tối đa 2 lần mỗi học kì.</p>
+        <p>Mỗi tuần một tiết, tuần 23 → 43 (nghỉ Tết tuần 27–28). 10 điểm tích cực = 1 điểm chính thức; cô tự nhập số điểm em đem đổi (không cần đủ 10). Bài Kiểm tra nhanh: top 10 lớp tự được +1.</p>
       </header>
       <ClassBook initialClass={initialClass} />
     </main>

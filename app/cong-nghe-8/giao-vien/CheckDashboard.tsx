@@ -106,21 +106,6 @@ export default function CheckDashboard({ initialModule }: { initialModule?: stri
     }
   };
 
-  const toClassbook = async () => {
-    setBusy(true);
-    setNotice("");
-    try {
-      const res = await fetch("/api/cn8-checks/teacher", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "to-classbook", module: moduleKey, className: current }) });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Chưa ghi được.");
-      setNotice(data.added ? `Đã ghi +1 vào Sổ lớp ${current} (tuần ${data.week}) cho ${data.added} em.` : `Các em trong top ${BONUS_TOP} của ${current} đều đã có +1 trong Sổ lớp.`);
-    } catch (e) {
-      setNotice(e instanceof Error ? e.message : "Chưa ghi được.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
   /** Mở câu: ưu tiên em làm sai, rồi em đã làm; chưa ai làm thì hiện đề mẫu. */
   const openQuestion = (slotId: string) => {
     const s = mod.slots.find((x) => x.id === slotId)!;
@@ -238,7 +223,7 @@ export default function CheckDashboard({ initialModule }: { initialModule?: stri
             {current === OTHER ? null : collectedAt
               ? <button type="button" className="ck-btn" disabled={busy} onClick={() => collect(false)}>Mở lại cho lớp {current}</button>
               : <button type="button" className={`ck-btn ${arm === "collect" ? "danger" : "primary"}`} disabled={busy} onClick={() => collect(true)}>{arm === "collect" ? `Bấm lần nữa để thu bài lớp ${current}` : `⏹ Thu bài lớp ${current}`}</button>}
-            {isCbClass(current) && topCount ? <button type="button" className="ck-btn" disabled={busy} onClick={toClassbook}>{`📋 Ghi +1 vào Sổ lớp cho ${topCount} em`}</button> : null}
+            {isCbClass(current) && topCount ? <span className="ckd-key">📋 {topCount} em top {BONUS_TOP} tự được +1 ở Sổ lớp (cột “Kiểm tra nhanh”).</span> : null}
           </div>
         </div>
         {notice ? <p className="ckd-notice" role="status">{notice}</p> : null}
