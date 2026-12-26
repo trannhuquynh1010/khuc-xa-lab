@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 };
 
 const cards = cn6Lessons.filter((lesson) => !lesson.teacherTool).map((lesson) => ({
-  key: `cn6-${lesson.slug}`, href: `/cong-nghe-6/${lesson.slug}`, symbol: lesson.symbol, title: lesson.title, text: `${lesson.week}. ${lesson.text}`, group: lesson.topic,
+  key: `cn6-${lesson.slug}`, href: `/cong-nghe-6/${lesson.slug}`, symbol: lesson.symbol, title: lesson.title, text: lesson.text, group: lesson.topic,
 }));
 
 export default function Cn6Home() {

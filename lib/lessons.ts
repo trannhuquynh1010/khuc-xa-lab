@@ -1,5 +1,5 @@
 import { activityDefinitions } from "./activities";
-import { cn6Lessons } from "./cn6-lessons";
+import { cn6Lessons, cn6Topics } from "./cn6-lessons";
 import { checkModules } from "./cn8-modules";
 import { canvasPhysicsActivities, type Subject } from "./subjects";
 
@@ -28,7 +28,7 @@ export const lessons: Lesson[] = [
   ...checkModules.slice(0, 1).map((mod): Lesson => ({ key: `cn8-${mod.key}`, subject: "cn8", title: `Kiểm tra nhanh ${mod.order}: ${mod.title}`, note: mod.practice, path: `/cong-nghe-8/kiem-tra-nhanh/${mod.key}`, scored: true, canvas: true })),
   { key: "cn8-hinh-chieu", subject: "cn8", title: "Hình chiếu vuông góc 3D", note: "Mô phỏng", path: "/cong-nghe-8/hinh-chieu", scored: false, canvas: true },
   ...checkModules.slice(1).map((mod): Lesson => ({ key: `cn8-${mod.key}`, subject: "cn8", title: `Kiểm tra nhanh ${mod.order}: ${mod.title}`, note: mod.practice, path: `/cong-nghe-8/kiem-tra-nhanh/${mod.key}`, scored: true, canvas: true })),
-  ...cn6Lessons.filter((lesson) => !lesson.teacherTool).map((lesson): Lesson => ({ key: `cn6-${lesson.slug}`, subject: "cn6", title: lesson.title, note: lesson.week, path: `/cong-nghe-6/${lesson.slug}`, scored: false, canvas: true })),
+  ...cn6Lessons.filter((lesson) => !lesson.teacherTool).map((lesson): Lesson => ({ key: `cn6-${lesson.slug}`, subject: "cn6", title: lesson.title, note: cn6Topics.find((t) => t.key === lesson.topic)?.title ?? "", path: `/cong-nghe-6/${lesson.slug}`, scored: false, canvas: true })),
 ];
 
 export function getLesson(key: unknown) {
