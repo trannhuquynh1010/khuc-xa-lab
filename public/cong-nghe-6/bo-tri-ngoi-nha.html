@@ -6,9 +6,17 @@ header{background:#1277c9;color:#fff;border-radius:18px;padding:14px 22px}header
 button,select,input{font:inherit}button{border:2.5px solid #1277c9;background:#fff;color:#1747a6;border-radius:10px;padding:8px 14px;font-weight:700;cursor:pointer;min-height:44px}button:hover{background:#dff3ff}button.on{background:#7b4fe0;border-color:#7b4fe0;color:#fff}button.main{background:#16803f;border-color:#16803f;color:#fff}button:disabled{opacity:.45;cursor:default}
 button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px solid #ffb703;outline-offset:2px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.two{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;align-items:start}@media(max-width:900px){.two{grid-template-columns:1fr}}
-.ok{color:#1d7a3e;font-weight:700}.bad{color:#b3261e;font-weight:700}.note{font-size:.9rem;color:#44606a}svg{display:block;max-width:100%}ul{margin:6px 0;padding-left:20px}li{margin:4px 0}.it{padding:8px 0;border-top:1px solid #d9e6e9}.it input{width:52px;padding:8px;border:1.5px solid #8fb0b8;border-radius:8px;text-align:center}#msg{margin-top:8px}#list{max-height:420px;overflow:auto}</style></head><body><main><header><small>CÔNG NGHỆ 6 · TUẦN 3 · LUYỆN TRƯỚC KTTX 1</small><h1>Bố trí đồ đạc trong nhà</h1><p>Mỗi ô vuông dài 0,5 m. Đổi kích thước ra số ô, rồi kéo đồ đạc vào phòng.</p></header><div class="row"><button id="p0" class="on">Một phòng ngủ</button><button id="p1">Cả ngôi nhà</button><button id="rot">Xoay món đang chọn</button><button id="del">Bỏ món đang chọn</button><button id="chk" class="main">Kiểm tra</button></div>
+.ok{color:#1d7a3e;font-weight:700}.bad{color:#b3261e;font-weight:700}.note{font-size:.9rem;color:#44606a}svg{display:block;max-width:100%}ul{margin:6px 0;padding-left:20px}li{margin:4px 0}
+.it{padding:8px 0;border-top:1px solid #d9e6e9}.it input{width:52px;padding:8px;border:1.5px solid #8fb0b8;border-radius:8px;text-align:center}#msg{margin-top:8px}#list{max-height:420px;overflow:auto}
+#go2{display:none;font-size:1.15rem;background:#e0457b;border-color:#e0457b;color:#fff;margin-top:8px}#go2.show{display:inline-block;animation:pu 1s 3}@keyframes pu{50%{transform:scale(1.08)}}
+#deco{border-color:#e0457b}#deco h2{font-size:1.35rem}.dg{display:grid;grid-template-columns:330px minmax(0,1fr);gap:16px;align-items:start}@media(max-width:900px){.dg{grid-template-columns:1fr}}
+#sty{display:grid;grid-template-columns:1fr 1fr;gap:8px}#sty button{text-align:left;min-height:70px}.sw{width:42px;height:42px;min-height:0;padding:0;border:3px solid #9fb3c0;border-radius:50%}.sw.on{border-color:#1e2a4a;box-shadow:0 0 0 3px #ffc928}
+.v3{position:relative;height:600px;overflow:hidden;border-radius:14px;background:linear-gradient(#bfe6f5,#eef8fd 70%);perspective:1700px;cursor:grab;touch-action:none}.w3{position:absolute;left:50%;top:50%;transform-style:preserve-3d}.w3 i{position:absolute;display:block;backface-visibility:visible}
+#c3{gap:6px;flex-wrap:wrap}</style></head><body><main><header><small>CÔNG NGHỆ 6 · TUẦN 3 · LUYỆN TRƯỚC KTTX 1</small><h1>Bố trí đồ đạc trong nhà</h1><p>Bước 1: đổi kích thước ra số ô (mỗi ô dài 0,5 m), kéo đồ đạc vào phòng, bấm Kiểm tra. Bước 2: đạt yêu cầu thì trang trí và xem nhà 3D.</p></header><div class="row"><button id="p0" class="on">Một phòng ngủ</button><button id="p1">Cả ngôi nhà</button><button id="rot">Xoay món đang chọn</button><button id="del">Bỏ món đang chọn</button><button id="chk" class="main">Kiểm tra</button></div>
 <div class="two"><div class="card"><svg id="s" role="application" aria-label="Mặt bằng"></svg><p class="note">Vùng gạch chéo là chỗ cửa mở, không được đặt đồ. Có thể dùng phím mũi tên để di chuyển món đang chọn, phím R để xoay.</p></div>
-<div class="card"><h2>Đồ đạc</h2><p class="note">Nhập số ô đúng thì món đồ mới được thêm vào.</p><div id="list"></div><div id="msg" aria-live="polite"></div></div></div></main><script>"use strict";const $=s=>document.querySelector(s);
+<div class="card"><h2>Đồ đạc</h2><p class="note">Nhập số ô đúng thì món đồ mới được thêm vào.</p><div id="list"></div><div id="msg" aria-live="polite"></div><button id="go2">Bước 2: Trang trí ngôi nhà →</button></div></div>
+<section class="card" id="deco" hidden><h2>Bước 2: Trang trí và xem ngôi nhà của em</h2><div class="dg"><div><h3 style="margin:4px 0 8px">1. Chọn phong cách</h3><div id="sty"></div><h3 style="margin:14px 0 8px">2. Màu tường</h3><div class="row" id="wc"></div><h3 style="margin:14px 0 8px">3. Màu điểm nhấn (chăn, ghế, thảm)</h3><div class="row" id="ac"></div><p class="note">Đổi phong cách sẽ đổi luôn màu gỗ, sàn nhà và cây trang trí.</p></div>
+<div><div class="row" style="justify-content:space-between"><div class="row"><button id="v2" class="on">Mặt bằng thật</button><button id="v3">Xem 3D</button></div><div class="row" id="c3"><button id="rl" aria-label="Xoay trái">⟲</button><button id="rr" aria-label="Xoay phải">⟳</button><button id="zi" aria-label="Phóng to">＋</button><button id="zo" aria-label="Thu nhỏ">－</button><button id="hi"></button><button id="sp">Tự quay</button></div></div><div id="view" style="margin-top:10px"></div></div></div></section></main><script>"use strict";const $=s=>document.querySelector(s);
 
 const ITEMS=[["Giường đôi",2,1.5,"ngu"],["Giường đơn",2,1,"ngu"],["Tủ quần áo",1.5,.5,"ngu"],["Bàn học",1,.5,"ngu khach"],["Ghế sofa",2,1,"khach"],["Kệ ti vi",1.5,.5,"khach ngu"],["Bàn thờ",1,.5,"khach"],["Bàn ăn",1.5,1,"bep khach"],["Kệ bếp",1.5,.5,"bep"],["Tủ lạnh",.5,.5,"bep"],["Bồn cầu",.5,.5,"wc"],["Chậu rửa",.5,.5,"wc bep"]];
 const PL=[{w:8,h:6,rooms:[["Phòng ngủ",0,0,8,6,"ngu"]],doors:[["b",1,6]],win:[["h",4,0],["v",8,2]],need:2,set:[0,1,2,3]},
@@ -38,6 +46,90 @@ let dr=null;const pt=e=>{const m=svg.getScreenCTM().inverse(),q=new DOMPoint(e.c
 svg.onpointerdown=e=>{const g=e.target.closest("[data-i]");sel=g?+g.dataset.i:-1;if(g){const[x,y]=pt(e);dr=[x-its[sel].x,y-its[sel].y];svg.setPointerCapture(e.pointerId)}draw()};svg.onpointermove=e=>{if(dr){const[x,y]=pt(e);move(its[sel],Math.round(x-dr[0]),Math.round(y-dr[1]));draw()}};svg.onpointerup=svg.onpointercancel=()=>dr=null;svg.style.touchAction="none";
 function rot(){if(sel<0)return;const a=its[sel];[a.w,a.h]=[a.h,a.w];move(a,a.x,a.y);draw()}$("#rot").onclick=rot;$("#del").onclick=()=>{its.splice(sel,1);sel=-1;draw()};
 onkeydown=e=>{if(sel<0||e.target.tagName=="INPUT")return;const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(d){move(its[sel],its[sel].x+d[0],its[sel].y+d[1]);draw();e.preventDefault()}if(e.key=="r"||e.key=="R")rot()};
-$("#chk").onclick=()=>{const c=check(),n=PL[pi].need;if(its.length<n)c.er.push(`Cần ít nhất ${n} món, em mới đặt ${its.length} món.`);if(pi){const g=its.reduce((s,a)=>s+(a.k==0?2:a.k==1?1:0),0);if(g<4)c.er.push(`Nhà có 4 người nhưng mới có chỗ ngủ cho ${g} người.`)}say(c.er.length?'<p class="bad">Cần sửa:</p><ul>'+c.er.map(x=>"<li>"+x+"</li>").join("")+"</ul>":'<p class="ok">Đạt yêu cầu: đúng kích thước, đúng khu vực, không chắn cửa, lối đi đủ rộng.</p>')};
-function plan(i){pi=i;its=[];sel=-1;$("#p0").className=i?"":"on";$("#p1").className=i?"on":"";say("");list();draw()}$("#p0").onclick=()=>plan(0);$("#p1").onclick=()=>plan(1);plan(0);
+$("#chk").onclick=()=>{const c=check(),n=PL[pi].need;if(its.length<n)c.er.push(`Cần ít nhất ${n} món, em mới đặt ${its.length} món.`);if(pi){const g=its.reduce((s,a)=>s+(a.k==0?2:a.k==1?1:0),0);if(g<4)c.er.push(`Nhà có 4 người nhưng mới có chỗ ngủ cho ${g} người.`)}passed=!c.er.length;$("#go2").className=passed?"show":"";if(!passed)$("#deco").hidden=true;say(c.er.length?'<p class="bad">Cần sửa:</p><ul>'+c.er.map(x=>"<li>"+x+"</li>").join("")+"</ul>":'<p class="ok">Đạt yêu cầu: đúng kích thước, đúng khu vực, không chắn cửa, lối đi đủ rộng. Giờ hãy trang trí ngôi nhà!</p>')};
+function plan(i){pi=i;its=[];sel=-1;passed=false;$("#go2").className="";$("#deco").hidden=true;$("#p0").className=i?"":"on";$("#p1").className=i?"on":"";say("");list();draw()}$("#p0").onclick=()=>plan(0);$("#p1").onclick=()=>plan(1);/* ================= BƯỚC 2: TRANG TRÍ VÀ XEM NHÀ ================= */
+const STY=[
+{n:"Hiện đại",d:"Gọn, sáng, nhiều màu trắng – xám",W:"#ecebe7",Wd:"#5b5f66",fl:["tile","#dcdcd7","#c9c9c3"],wet:["tile","#eef1f3","#d5dbe0"],wall:"#f4f4f2",acc:"#3a6ea5",pl:0},
+{n:"Truyền thống Việt",d:"Gỗ nâu đậm, gạch đỏ, màu vàng ấm",W:"#8b4a2b",Wd:"#5a2a16",fl:["tile","#b8583a","#9e4730"],wet:["tile","#e2d3b5","#c9b994"],wall:"#f6e6b8",acc:"#c0262d",pl:1},
+{n:"Bắc Âu",d:"Gỗ sáng màu, trắng, nhiều cây xanh",W:"#e8d2a8",Wd:"#c3a271",fl:["wood","#ead6b2","#d9c194"],wet:["tile","#f4f6f7","#dfe4e7"],wall:"#ffffff",acc:"#86b3c7",pl:2},
+{n:"Nhiệt đới",d:"Mây tre, gạch bông, cây lá to",W:"#b07a45",Wd:"#3f5e3a",fl:["bong","#efe8d8","#8cc5bb"],wet:["tile","#e3efe9","#c3dccf"],wall:"#e6f2e3",acc:"#2a9d8f",pl:3}];
+const WALLC=["#ffffff","#f6e6b8","#ffd6c9","#dff0d8","#d6ebf7","#e9ddf5","#ececec","#ffe9a8"],ACCC=["#3a6ea5","#c0262d","#2a9d8f","#e07a1f","#8a5cc2","#e05c8a"];
+let passed=false,dz={s:2,wall:null,acc:null,v:"2d",rot:-32,tilt:56,zoom:1,hi:false,spin:false};
+const shade=(h,f)=>{const n=parseInt(h.slice(1),16),c=[n>>16,n>>8&255,n&255].map(v=>Math.round(f>1?v+(255-v)*(f-1):v*f));return"#"+c.map(v=>v.toString(16).padStart(2,"0")).join("")};
+/* mô hình đồ đạc: khung chuẩn cu × cv (ô), mặt lưng ở phía v = 0; mỗi khối [u,v,z,lu,lv,h,màu,tròn?] (đơn vị ô, 1 ô = 0,5 m) */
+function model(k,P){const W=P.W,D=P.Wd,F=P.acc,F2=shade(P.acc,1.75),C="#f7f7f5";
+const leg=(x,y,h,c)=>[x,y,0,.14,.14,h,c];
+return [
+()=>[3,4,[[0,0,0,3,4,.7,W],[0,0,0,3,.25,1.9,D],[.1,.3,.7,2.8,3.6,.45,"#fbfaf6"],[.1,1.7,1.15,2.8,2.2,.1,F],[.3,.45,1.15,1.05,.62,.24,F2,1],[1.65,.45,1.15,1.05,.62,.24,F2,1]]],
+()=>[2,4,[[0,0,0,2,4,.7,W],[0,0,0,2,.25,1.8,D],[.1,.3,.7,1.8,3.6,.45,"#fbfaf6"],[.1,1.7,1.15,1.8,2.2,.1,F],[.4,.45,1.15,1.2,.6,.24,F2,1]]],
+()=>[3,1,[[0,0,0,3,1,3.8,W],[1.47,.02,0,.06,1,3.8,D],[1.25,.98,1.6,.08,.06,.7,"#c9a227"],[1.67,.98,1.6,.08,.06,.7,"#c9a227"]]],
+()=>[2,1,[[0,0,1.4,2,1,.1,W],leg(.05,.05,1.4,D),leg(1.81,.05,1.4,D),leg(.05,.81,1.4,D),leg(1.81,.81,1.4,D),[.15,.15,1.5,.3,.3,.7,F],[1.1,.3,1.5,.6,.45,.08,"#fff"]]],
+()=>[4,2,[[0,0,0,4,2,.8,F],[0,0,.8,4,.5,.9,shade(F,.85)],[0,0,.8,.4,2,.45,shade(F,.85)],[3.6,0,.8,.4,2,.45,shade(F,.85)],[.45,.55,.8,1.5,1.35,.2,F2],[2.05,.55,.8,1.5,1.35,.2,F2]]],
+()=>[3,1,[[0,0,0,3,1,.9,W],[.3,.3,.9,2.4,.14,1.5,"#1d1f24"],[1.2,.25,.9,.6,.4,.06,"#333"]]],
+()=>[2,1,[[0,0,0,2,1,2.3,"#7a1f14"],[0,0,2.3,2,1,.08,"#c9a227"],[.6,.08,2.38,.8,.1,.8,"#e8c65a"],[.85,.45,2.38,.3,.3,.28,"#d9b44a",1],[.2,.4,2.38,.22,.22,.5,"#c0262d",1],[1.58,.4,2.38,.22,.22,.5,"#c0262d",1]]],
+()=>[3,2,[[0,0,1.45,3,2,.12,W],leg(.15,.15,1.45,D),leg(2.71,.15,1.45,D),leg(.15,1.71,1.45,D),leg(2.71,1.71,1.45,D),[.45,.05,0,.8,.55,.9,F],[1.75,.05,0,.8,.55,.9,F],[.45,1.4,0,.8,.55,.9,F],[1.75,1.4,0,.8,.55,.9,F],[1.2,.75,1.57,.6,.5,.2,"#ffb703",1]]],
+()=>[3,1,[[0,0,0,3,1,1.7,W],[0,0,1.7,3,1,.1,"#3b3f45"],[.25,.2,1.8,1.05,.62,.05,"#111"],[1.75,.2,1.76,.95,.6,.06,"#c8d2da"],[0,0,3,3,.6,1.2,W]]],
+()=>[1,1,[[0,0,0,1,1,3.5,"#e3e8ec"],[.05,.96,1.9,1,.04,.06,"#9aa5ad"],[.75,.96,2.2,.08,.06,.8,"#7d8790"]]],
+()=>[1,1,[[.15,0,0,.7,.3,1.7,C],[.2,.28,0,.6,.66,.8,C,1]]],
+()=>[1,1,[[0,0,0,1,1,1.6,W],[.15,.15,1.6,.7,.7,.15,C,1],[.2,0,2.3,.6,.06,1,"#bfe6f5"]]]][k]()}
+const PLANT=[[.2,.2,0,.6,.6,.6,"#c97b4a"],[0,0,.6,1,1,1.1,"#3d9a4a",1],[.2,.2,1.7,.6,.6,.6,"#4caf50",1]];
+/* đặt khối theo hướng: lưng sát tường gần nhất */
+function place(a){const P=STY[dz.s],[cu,cv,bx]=model(a.k,pal());const p=PL[pi],r=room(p,a)||[0,0,0,p.w,p.h];
+const os=[];if(a.w==cu&&a.h==cv){os.push(0,2)}if(a.w==cv&&a.h==cu){os.push(1,3)}if(!os.length)os.push(0);
+const dist=o=>o==0?a.y-r[2]:o==2?r[2]+r[4]-a.y-a.h:o==1?r[1]+r[3]-a.x-a.w:a.x-r[1];const o=os.sort((m,n)=>dist(m)-dist(n))[0];
+return bx.map(([u,v,z,lu,lv,h,c,rd])=>{let X,Y,LW,LH;if(o==0){X=u;Y=v;LW=lu;LH=lv}else if(o==2){X=cu-u-lu;Y=cv-v-lv;LW=lu;LH=lv}else if(o==1){X=cv-v-lv;Y=u;LW=lv;LH=lu}else{X=v;Y=cu-u-lu;LW=lv;LH=lu}return[a.x+X,a.y+Y,z,LW,LH,h,c,rd]})}
+const pal=()=>{const P=STY[dz.s];return{...P,wall:dz.wall||P.wall,acc:dz.acc||P.acc}};
+/* tường: các cạnh đơn vị quanh phòng, bỏ chỗ cửa */
+function walls(){const p=PL[pi],E=new Map();const add=(t,x,y)=>E.set(t+","+x+","+y,{t,x,y,win:false});
+for(const r of p.rooms){for(let x=r[1];x<r[1]+r[3];x++){add("h",x,r[2]);add("h",x,r[2]+r[4])}for(let y=r[2];y<r[2]+r[4];y++){add("v",r[1],y);add("v",r[1]+r[3],y)}}
+for(const[t,x,y]of p.doors){if(t=="v"){E.delete("v,"+x+","+y);E.delete("v,"+x+","+(y+1))}else{E.delete("h,"+x+","+y);E.delete("h,"+(x+1)+","+y)}}
+for(const[t,x,y]of p.win)for(let i=0;i<2;i++){const e=E.get(t=="v"?"v,"+x+","+(y+i):"h,"+(x+i)+","+y);if(e)e.win=true}
+return[...E.values()]}
+/* chỗ trống để đặt cây */
+function plants(){const p=PL[pi],P=pal(),out=[];if(!P.pl)return out;const C=clear(p);const free=a=>!its.some(b=>hit(a,b))&&!C.some(c=>hit(a,{x:c[0],y:c[1],w:2,h:2}));
+for(const r of p.rooms){if(r[5]=="wc")continue;const cs=[[r[1],r[2]],[r[1]+r[3]-1,r[2]],[r[1],r[2]+r[4]-1],[r[1]+r[3]-1,r[2]+r[4]-1]];let n=0;for(const[x,y]of cs){if(n>=Math.ceil(P.pl/2)+(r[5]=="khach"?1:0))break;const a={x,y,w:1,h:1};if(free(a)&&!out.some(b=>hit(a,b))){out.push(a);n++}}}return out}
+function rug(){const p=PL[pi],P=pal();const s=its.find(a=>a.k==4);if(!s)return null;const r=room(p,s);if(!r)return null;const b=place(s)[1];// lưng ghế
+const cx=s.x+s.w/2,cy=s.y+s.h/2,bx=b[0]+b[3]/2,by=b[1]+b[4]/2;let dx=Math.sign(Math.round(cx-bx)),dy=Math.sign(Math.round(cy-by));const g=s.w>s.h?{x:s.x,y:dy>0?s.y+s.h:s.y-3,w:s.w,h:3}:{x:dx>0?s.x+s.w:s.x-3,y:s.y,w:3,h:s.h};
+g.x=Math.max(r[1],g.x);g.y=Math.max(r[2],g.y);g.w=Math.min(r[1]+r[3]-g.x,g.w);g.h=Math.min(r[2]+r[4]-g.y,g.h);return g.w>0&&g.h>0?g:null}
+/* ---------- MẶT BẰNG THẬT (SVG) ---------- */
+function floorPat(id,f,U){const[t,a,b]=f;if(t=="wood")return`<pattern id="${id}" width="${U*3}" height="${U*.5}" patternUnits="userSpaceOnUse"><rect width="${U*3}" height="${U*.5}" fill="${a}"/><path d="M0 ${U*.5}H${U*3}M${U*1.3} 0V${U*.5}" stroke="${b}" stroke-width="1.5"/></pattern>`;
+if(t=="bong")return`<pattern id="${id}" width="${U}" height="${U}" patternUnits="userSpaceOnUse"><rect width="${U}" height="${U}" fill="${a}" stroke="#cfc4ad"/><circle cx="${U/2}" cy="${U/2}" r="${U*.22}" fill="none" stroke="${b}" stroke-width="${U*.08}"/><path d="M0 0L${U*.25} ${U*.25}M${U} 0L${U*.75} ${U*.25}M0 ${U}L${U*.25} ${U*.75}M${U} ${U}L${U*.75} ${U*.75}" stroke="${b}" stroke-width="${U*.07}"/></pattern>`;
+return`<pattern id="${id}" width="${U*(t=="tile"&&a<"#c"?1:2)}" height="${U*(t=="tile"&&a<"#c"?1:2)}" patternUnits="userSpaceOnUse"><rect width="100%" height="100%" fill="${a}" stroke="${b}" stroke-width="1.5"/></pattern>`}
+function plan2d(){const p=PL[pi],P=pal(),U=pi?34:62,W=p.w*U,H=p.h*U,m=20;let h=`<svg viewBox="${-m} ${-m} ${W+2*m} ${H+2*m}" style="width:100%;max-height:640px" role="img" aria-label="Mặt bằng ngôi nhà sau khi trang trí"><defs>${floorPat("fd",P.fl,U)}${floorPat("fw",P.wet,U)}<filter id="sh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="2" dy="3" stdDeviation="2" flood-opacity=".3"/></filter></defs><rect x="${-m}" y="${-m}" width="${W+2*m}" height="${H+2*m}" fill="#9bc98f"/>`;
+for(const r of p.rooms)h+=`<rect x="${r[1]*U}" y="${r[2]*U}" width="${r[3]*U}" height="${r[4]*U}" fill="url(#${r[5]=="wc"||r[5]=="bep"?"fw":"fd"})"/>`;
+const g=rug();if(g)h+=`<rect x="${g.x*U+6}" y="${g.y*U+6}" width="${g.w*U-12}" height="${g.h*U-12}" rx="6" fill="${shade(P.acc,1.55)}" stroke="${P.acc}" stroke-width="4" stroke-dasharray="2 5"/>`;
+const B=[];its.forEach(a=>place(a).forEach(b=>B.push(b)));plants().forEach(a=>PLANT.forEach(([u,v,z,lu,lv,hh,c,rd])=>B.push([a.x+u,a.y+v,z,lu,lv,hh,c,rd])));B.sort((a,b)=>(a[2]+a[5])-(b[2]+b[5]));
+for(const[x,y,z,w,d,hh,c,rd]of B)h+=rd?`<ellipse cx="${(x+w/2)*U}" cy="${(y+d/2)*U}" rx="${w*U/2}" ry="${d*U/2}" fill="${c}" stroke="${shade(c,.7)}" stroke-width="1.5" filter="url(#sh)"/>`:`<rect x="${x*U}" y="${y*U}" width="${w*U}" height="${d*U}" rx="${Math.min(w,d)*U*.12}" fill="${shade(c,1+(z+hh)*.02)}" stroke="${shade(c,.7)}" stroke-width="1.2" filter="url(#sh)"/>`;
+for(const e of walls()){const[x1,y1,x2,y2]=e.t=="h"?[e.x,e.y,e.x+1,e.y]:[e.x,e.y,e.x,e.y+1];h+=`<path d="M${x1*U} ${y1*U}L${x2*U} ${y2*U}" stroke="${e.win?"#8fd3ec":"#2f3640"}" stroke-width="${e.win?6:9}" stroke-linecap="square"/>`;if(e.win)h+=`<path d="M${x1*U} ${y1*U}L${x2*U} ${y2*U}" stroke="#fff" stroke-width="2"/>`}
+for(const[t,x,y]of p.doors){const X=x*U,Y=y*U,R=2*U;h+=t=="v"?`<path d="M${X} ${Y}h${R}" stroke="#8a5a33" stroke-width="4"/><path d="M${X+R} ${Y}A${R} ${R} 0 0 1 ${X} ${Y+R}" fill="none" stroke="#8a5a33" stroke-width="1.5" stroke-dasharray="5 4"/>`:`<path d="M${X} ${Y}v${-R}" stroke="#8a5a33" stroke-width="4"/><path d="M${X} ${Y-R}A${R} ${R} 0 0 1 ${X+R} ${Y}" fill="none" stroke="#8a5a33" stroke-width="1.5" stroke-dasharray="5 4"/>`}
+for(const r of p.rooms)h+=`<text x="${(r[1]+r[3]/2)*U}" y="${(r[2]+.7)*U}" text-anchor="middle" font-size="${pi?14:18}" font-weight="700" fill="#2f3640" opacity=".7">${r[0]}</text>`;
+return h+"</svg>"}
+/* ---------- 3D bằng CSS ---------- */
+function box(x,y,z,w,d,h,c,S){const f=(st,col)=>`<i style="${st};background:${col}"></i>`;const X=x*S,Y=y*S,Z=z*S,Wp=w*S,Dp=d*S,Hp=h*S;
+return f(`left:${X}px;top:${Y}px;width:${Wp}px;height:${Dp}px;transform:translateZ(${Z+Hp}px)`,shade(c,1.06))
++f(`left:${X}px;top:${Y+Dp}px;width:${Wp}px;height:${Hp}px;transform-origin:0 0;transform:translateZ(${Z}px) rotateX(90deg)`,shade(c,.86))
++f(`left:${X}px;top:${Y}px;width:${Wp}px;height:${Hp}px;transform-origin:0 0;transform:translateZ(${Z}px) rotateX(90deg)`,shade(c,.8))
++f(`left:${X}px;top:${Y}px;width:${Hp}px;height:${Dp}px;transform-origin:0 0;transform:translateZ(${Z}px) rotateY(-90deg)`,shade(c,.7))
++f(`left:${X+Wp}px;top:${Y}px;width:${Hp}px;height:${Dp}px;transform-origin:0 0;transform:translateZ(${Z}px) rotateY(-90deg)`,shade(c,.75))}
+function floorCSS(f,S){const[t,a,b]=f;if(t=="wood")return`background:${a};background-image:repeating-linear-gradient(0deg,${b} 0 1.5px,transparent 1.5px ${S*.5}px)`;if(t=="bong")return`background:${a};background-image:radial-gradient(circle,transparent ${S*.16}px,${b} ${S*.17}px ${S*.24}px,transparent ${S*.25}px),linear-gradient(90deg,#cfc4ad 1px,transparent 1px),linear-gradient(0deg,#cfc4ad 1px,transparent 1px);background-size:${S}px ${S}px`;const q=a<"#c"?S:S*2;return`background:${a};background-image:linear-gradient(90deg,${b} 1.5px,transparent 1.5px),linear-gradient(0deg,${b} 1.5px,transparent 1.5px);background-size:${q}px ${q}px`}
+function view3d(){const p=PL[pi],P=pal(),S=pi?31:50,WH=dz.hi?5.6:2.6,T=.22;let h="";
+h+=`<i style="left:${-S}px;top:${-S}px;width:${(p.w+2)*S}px;height:${(p.h+2)*S}px;background:#8cc47e;transform:translateZ(-1px)"></i>`;
+for(const r of p.rooms)h+=`<i style="left:${r[1]*S}px;top:${r[2]*S}px;width:${r[3]*S}px;height:${r[4]*S}px;${floorCSS(r[5]=="wc"||r[5]=="bep"?P.wet:P.fl,S)}"></i>`;
+const g=rug();if(g)h+=box(g.x+.15,g.y+.15,0,g.w-.3,g.h-.3,.04,shade(P.acc,1.5),S);
+its.forEach(a=>place(a).forEach(b=>h+=box(...b.slice(0,7),S)));plants().forEach(a=>PLANT.forEach(([u,v,z,lu,lv,hh,c])=>h+=box(a.x+u,a.y+v,z,lu,lv,hh,c,S)));
+for(const e of walls()){const[x,y,w,d]=e.t=="h"?[e.x-T/2,e.y-T/2,1+T,T]:[e.x-T/2,e.y-T/2,T,1+T];if(e.win){h+=box(x,y,0,w,d,1.8,P.wall,S);h+=box(x+(e.t=="v"?T*.3:0),y+(e.t=="h"?T*.3:0),1.8,e.t=="h"?w:T*.4,e.t=="h"?T*.4:d,Math.min(WH,4.4)-1.8,"#9fd8ef",S);if(WH>4.4)h+=box(x,y,4.4,w,d,WH-4.4,P.wall,S)}else h+=box(x,y,0,w,d,WH,P.wall,S)}
+return`<div class="w3" id="w3" style="width:${p.w*S}px;height:${p.h*S}px">${h}</div>`}
+function tf(){const w=$("#w3");if(w)w.style.transform=`translate(-50%,-50%) scale(${dz.zoom}) rotateX(${dz.tilt}deg) rotateZ(${dz.rot}deg)`}
+function decoUI(){const P=pal();$("#sty").innerHTML=STY.map((s,i)=>`<button data-sty="${i}" class="${i==dz.s?"on":""}"><b>${s.n}</b><br><span style="font-weight:400;font-size:.85rem">${s.d}</span></button>`).join("");
+$("#wc").innerHTML=WALLC.map(c=>`<button class="sw${c==P.wall?" on":""}" data-wall="${c}" style="background:${c}" aria-label="Màu tường ${c}"></button>`).join("");$("#ac").innerHTML=ACCC.map(c=>`<button class="sw${c==P.acc?" on":""}" data-acc="${c}" style="background:${c}" aria-label="Màu điểm nhấn ${c}"></button>`).join("");
+$("#v2").className=dz.v=="2d"?"on":"";$("#v3").className=dz.v=="3d"?"on":"";$("#c3").style.display=dz.v=="3d"?"flex":"none";$("#hi").textContent=dz.hi?"Tường thấp":"Tường cao";
+$("#view").innerHTML=dz.v=="2d"?plan2d():`<div class="v3">${view3d()}</div><p class="note" style="margin:6px 0 0">Kéo chuột (hoặc vuốt) trên hình để xoay ngôi nhà.</p>`;tf()}
+$("#deco").onclick=e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;if(d.sty){dz.s=+d.sty;dz.wall=dz.acc=null}if(d.wall)dz.wall=d.wall;if(d.acc)dz.acc=d.acc;
+if(b.id=="v2")dz.v="2d";if(b.id=="v3")dz.v="3d";if(b.id=="rl")dz.rot-=30;if(b.id=="rr")dz.rot+=30;if(b.id=="zi")dz.zoom=Math.min(2.2,dz.zoom*1.2);if(b.id=="zo")dz.zoom=Math.max(.5,dz.zoom/1.2);if(b.id=="hi")dz.hi=!dz.hi;
+if(b.id=="sp"){dz.spin=!dz.spin;b.className=dz.spin?"on":"";spin();return}if(["rl","rr","zi","zo"].includes(b.id)){tf();return}decoUI()};
+function spin(){if(!dz.spin)return;dz.rot+=.4;tf();requestAnimationFrame(spin)}
+let d3=null;$("#view").onpointerdown=e=>{if(dz.v!="3d")return;d3=[e.clientX,e.clientY];$("#view").setPointerCapture(e.pointerId)};
+$("#view").onpointermove=e=>{if(!d3)return;dz.rot+=(e.clientX-d3[0])*.4;dz.tilt=Math.max(15,Math.min(80,dz.tilt-(e.clientY-d3[1])*.3));d3=[e.clientX,e.clientY];tf()};$("#view").onpointerup=$("#view").onpointercancel=()=>d3=null;
+$("#go2").onclick=()=>{$("#deco").hidden=false;decoUI();$("#deco").scrollIntoView({behavior:"smooth"})};
+plan(0);
 </script></body></html>

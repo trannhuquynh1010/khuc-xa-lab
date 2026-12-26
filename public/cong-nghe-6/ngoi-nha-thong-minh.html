@@ -1,28 +1,108 @@
 <!DOCTYPE html>
-<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ngôi nhà thông minh – Công nghệ 6</title><style>*{box-sizing:border-box}html{font-size:18px}body{margin:0;background:#dff3ff;color:#1e2a4a;font-family:"Segoe UI",system-ui,Arial,sans-serif}
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kĩ sư nhà thông minh – Công nghệ 6</title><style>*{box-sizing:border-box}html{font-size:18px}body{margin:0;background:#dff3ff;color:#1e2a4a;font-family:"Segoe UI",system-ui,Arial,sans-serif}
 main{width:min(1240px,calc(100% - 32px));margin:0 auto;padding:16px 0 28px;display:grid;gap:14px}
 header{background:#1277c9;color:#fff;border-radius:18px;padding:14px 22px}header small{color:#ffd84a;font-weight:700;letter-spacing:.06em}h1{margin:2px 0;font-size:1.6rem}header p{margin:0;font-size:.95rem}
 .card{background:#fff;border:3px solid #ffc928;border-radius:16px;padding:14px 16px}h2{font-size:1.1rem;margin:0 0 8px}
 button,select,input{font:inherit}button{border:2.5px solid #1277c9;background:#fff;color:#1747a6;border-radius:10px;padding:8px 14px;font-weight:700;cursor:pointer;min-height:44px}button:hover{background:#dff3ff}button.on{background:#7b4fe0;border-color:#7b4fe0;color:#fff}button.main{background:#16803f;border-color:#16803f;color:#fff}button:disabled{opacity:.45;cursor:default}
 button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px solid #ffb703;outline-offset:2px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.two{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;align-items:start}@media(max-width:900px){.two{grid-template-columns:1fr}}
-.ok{color:#1d7a3e;font-weight:700}.bad{color:#b3261e;font-weight:700}.note{font-size:.9rem;color:#44606a}svg{display:block;max-width:100%}ul{margin:6px 0;padding-left:20px}li{margin:4px 0}.sys{border-top:1px solid #d9e6e9;padding:10px 0}.fl{display:grid;grid-template-columns:1fr 24px 1fr 24px 1fr;align-items:center;gap:6px;margin-top:6px}.fl span{background:#dff3ff;border-radius:10px;padding:10px}.fl .act{background:#ffd84a}.fl small{display:block;font-weight:800;color:#1747a6}.fl i{font-style:normal;font-size:1.4rem;text-align:center}label{display:block;margin:8px 0}</style></head><body><main><header><small>CÔNG NGHỆ 6 · TUẦN 3 · BÀI 3</small><h1>Ngôi nhà thông minh</h1><p>Thay đổi tình huống rồi quan sát ba khâu: nhận lệnh, xử lí, chấp hành.</p></header><div class="two"><div class="card"><svg id="s" viewBox="0 0 760 430" role="img" aria-label="Ngôi nhà thông minh"></svg></div><div class="card"><h2>Tình huống</h2><label>Giờ trong ngày: <b id="tv"></b><input id="t" type="range" min="0" max="23" value="12" style="width:100%"></label><label>Nhiệt độ trong phòng: <b id="nv"></b><input id="n" type="range" min="18" max="38" value="26" style="width:100%"></label><div class="row" style="margin-top:8px"><button id="smoke" aria-pressed="false">Có khói</button><button id="man" aria-pressed="false">Có người lạ</button></div></div></div>
-<div class="card"><h2>Hệ thống đang hoạt động</h2><div id="out" aria-live="polite"></div></div></main><script>"use strict";const $=s=>document.querySelector(s);
-
-let sm=false,mn=false;
-function go(){const t=+$("#t").value,n=+$("#n").value,dark=t>=18||t<6;$("#tv").textContent=t+" giờ";$("#nv").textContent=n+" °C";$("#smoke").className=sm?"on":"";$("#man").className=mn?"on":"";$("#smoke").setAttribute("aria-pressed",sm);$("#man").setAttribute("aria-pressed",mn);
-const ac=n>=29,L=[];if(dark)L.push(["Chiếu sáng","Cảm biến nhận biết trời tối","Bộ điều khiển: tối thì bật đèn","Đèn sân bật sáng"]);if(ac)L.push(["Kiểm soát nhiệt độ","Cảm biến đo được "+n+" °C","Bộ điều khiển: từ 29 °C thì làm mát","Điều hoà bật"]);if(sm)L.push(["An ninh, an toàn","Cảm biến phát hiện khói","Bộ điều khiển: có khói thì báo động","Chuông kêu, gửi tin nhắn cho chủ nhà"]);if(mn)L.push(["An ninh, an toàn","Camera nhận ra người lạ","Bộ điều khiển: người lạ thì cảnh báo","Đèn báo nháy, chuông kêu"]);
-$("#out").innerHTML=L.length?L.map(x=>`<div class="sys"><b>${x[0]}</b><div class="fl"><span><small>NHẬN LỆNH</small>${x[1]}</span><i>→</i><span><small>XỬ LÍ</small>${x[2]}</span><i>→</i><span class="act"><small>CHẤP HÀNH</small>${x[3]}</span></div></div>`).join(""):'<p class="note">Chưa có hệ thống nào phải hoạt động. Đổi giờ, nhiệt độ hoặc bấm một tình huống.</p>';
-const sky=dark?"#1d2b4f":"#bfe6f5",al=sm||mn;
-$("#s").innerHTML=`<rect width="760" height="430" rx="12" fill="${sky}"/>${dark?'<circle cx="680" cy="60" r="24" fill="#f5f0c8"/>':'<circle cx="680" cy="60" r="32" fill="#ffb703"/>'}<rect y="360" width="760" height="70" fill="#6fa36a"/>
-<path d="M130 190L360 70L590 190Z" fill="#ff6b57"/><rect x="160" y="190" width="400" height="180" fill="#fff6e0" stroke="#12303a" stroke-width="3"/><path d="M360 190V370" stroke="#12303a" stroke-width="3"/>
-<g transform="translate(400 88) rotate(27.5)"><rect width="130" height="14" fill="#1c3f80" stroke="#fff"/></g>
-<rect x="190" y="205" width="90" height="28" rx="5" fill="#fff" stroke="#12303a" stroke-width="2"/><text x="235" y="224" font-size="13" text-anchor="middle">${ac?"BẬT":"TẮT"}</text>${ac?'<path d="M200 242q8 12 0 24M235 242q8 12 0 24M270 242q8 12 0 24" stroke="#2196c9" stroke-width="4" fill="none"/>':""}
-<rect x="190" y="300" width="130" height="36" rx="8" fill="#5b8e7d"/><rect x="180" y="285" width="18" height="60" rx="6" fill="#47725f"/>
-<rect x="400" y="260" width="60" height="110" fill="#8a5a33" stroke="#12303a" stroke-width="2"/><rect x="480" y="225" width="55" height="50" fill="${dark?"#ffe08a":"#dff3fa"}" stroke="#12303a" stroke-width="3"/>
-<circle cx="455" cy="207" r="10" fill="${al?"#e02d1b":"#bbb"}" stroke="#12303a" stroke-width="2">${al?'<animate attributeName="r" values="8;15;8" dur=".7s" repeatCount="indefinite"/>':""}</circle>
-<path d="M640 370V250" stroke="#12303a" stroke-width="7"/>${dark?'<circle cx="640" cy="240" r="70" fill="#ffd54a" opacity=".35"/>':""}<circle cx="640" cy="240" r="17" fill="${dark?"#fff2a8":"#e8e8e8"}" stroke="#12303a" stroke-width="3"/>
-<rect x="560" y="200" width="26" height="14" rx="3" fill="#333"/><circle cx="588" cy="207" r="5" fill="#4db6d1"/>
-${sm?'<g fill="#777" opacity=".75"><circle cx="300" cy="285" r="15"/><circle cx="318" cy="262" r="20"/><circle cx="300" cy="238" r="24"/></g>':""}${mn?'<g fill="#222"><circle cx="700" cy="290" r="15"/><path d="M680 310h40l6 62h-52z"/></g>':""}`}
-$("#t").oninput=$("#n").oninput=go;$("#smoke").onclick=()=>{sm=!sm;go()};$("#man").onclick=()=>{mn=!mn;go()};go();
+.ok{color:#1d7a3e;font-weight:700}.bad{color:#b3261e;font-weight:700}.note{font-size:.9rem;color:#44606a}svg{display:block;max-width:100%}ul{margin:6px 0;padding-left:20px}li{margin:4px 0}
+.lv{display:flex;flex-wrap:wrap;gap:6px}.lv button{min-width:52px;padding:6px 10px}.lv button.cur{background:#1277c9;color:#fff}.lv button .st{display:block;font-size:.75rem;color:#e0a800;letter-spacing:-1px}.lv button.cur .st{color:#ffd84a}
+#goal{font-size:1.25rem;font-weight:700;background:#fff7d6;border-radius:12px;padding:10px 14px;margin:0}
+.slots{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:10px}@media(max-width:800px){.slots{grid-template-columns:1fr}}
+.slot{border:3px solid;border-radius:14px;padding:8px;background:#fff}.slot h3{margin:0 0 6px;font-size:1rem;color:#fff;border-radius:9px;padding:6px 10px}
+.opt{display:grid;gap:6px}.opt button{text-align:left;font-size:.95rem;padding:7px 10px;min-height:40px}.opt button.pk{background:#ffd84a;border-color:#b8570a;color:#4a2a00}
+.sysq{margin-top:10px}.sysq button.pk{background:#ffd84a;border-color:#b8570a;color:#4a2a00}
+#log{display:grid;grid-template-columns:1fr 26px 1fr 26px 1fr;gap:6px;align-items:stretch;margin-top:10px}#log>div{border-radius:10px;padding:8px 10px;background:#eef4f8;min-height:62px;font-size:.95rem;opacity:.45;transition:all .3s}#log>div.lit{opacity:1;background:#dff3ff;box-shadow:0 0 0 3px #1277c9}#log>div.fail{opacity:1;background:#ffe0e8;box-shadow:0 0 0 3px #d3204f}#log>div.win{opacity:1;background:#e3f6ea;box-shadow:0 0 0 3px #16a163}#log small{display:block;font-weight:800;color:#1747a6}#log i{font-style:normal;font-size:1.5rem;align-self:center;text-align:center}
+#res{font-size:1.15rem;margin-top:10px;min-height:1.5em}
+.sc{font-size:1.4rem;font-weight:800;color:#b8570a}
+#scene{border-radius:12px;overflow:hidden}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body><main>
+<header><small>CÔNG NGHỆ 6 · TUẦN 3 · BÀI 3 · TRÒ CHƠI</small><h1>Kĩ sư nhà thông minh</h1><p>Lắp đủ 3 khâu cho ngôi nhà rồi bấm Chạy thử. Lắp sai thì ngôi nhà sẽ làm sai!</p></header>
+<div class="card row" style="justify-content:space-between"><div><b>Màn chơi</b><div class="lv" id="lv"></div></div><div style="text-align:right"><div class="sc" id="sc"></div><div class="note">3 sao nếu đúng ngay lần đầu</div></div></div>
+<div class="two" style="grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)"><div class="card"><svg id="scene" viewBox="0 0 760 470" role="img" aria-label="Ngôi nhà thông minh"></svg>
+<div id="log"><div id="l0"><small>1. NHẬN LỆNH</small><span></span></div><i>→</i><div id="l1"><small>2. XỬ LÍ</small><span></span></div><i>→</i><div id="l2"><small>3. CHẤP HÀNH</small><span></span></div></div></div>
+<div class="card"><p id="goal"></p>
+<div class="slots"><div class="slot" style="border-color:#1277c9"><h3 style="background:#1277c9">1. Nhận lệnh</h3><div class="opt" id="o0"></div></div><div class="slot" style="border-color:#7b4fe0"><h3 style="background:#7b4fe0">2. Xử lí</h3><div class="opt" id="o1"></div></div><div class="slot" style="border-color:#16803f"><h3 style="background:#16803f">3. Chấp hành</h3><div class="opt" id="o2"></div></div></div>
+<div class="sysq"><b>Hệ thống này thuộc nhóm nào?</b><div class="row" id="o3" style="margin-top:6px"></div></div>
+<div class="row" style="margin-top:12px"><button class="main" id="run">▶ Chạy thử</button><button id="next" disabled>Màn tiếp theo →</button></div><div id="res" aria-live="polite"></div></div></div>
+</main><script>"use strict";const $=s=>document.querySelector(s),W=ms=>new Promise(r=>setTimeout(r,ms));
+/* thiết bị: id, tên, toạ độ trên hình */
+const SEN={light:["Cảm biến ánh sáng",600,124],temp:["Cảm biến nhiệt độ",232,190],smoke:["Cảm biến khói",470,190],cam:["Camera ở cổng",706,268],soil:["Cảm biến độ ẩm đất",86,412],motion:["Cảm biến chuyển động",318,186],phone:["Điện thoại của chủ nhà",0,0]};
+const ACT={lamp:["Đèn sân",640,300],ac:["Điều hoà",250,232],alarm:["Chuông báo động",420,232],pump:["Máy bơm tưới cây",60,350],curtain:["Rèm cửa có động cơ",520,300],light2:["Đèn trong phòng",350,232],door:["Khoá cửa điện tử",395,360]};
+const SYS=["Chiếu sáng","An ninh, an toàn","Kiểm soát nhiệt độ","Tiết kiệm năng lượng","Giải trí","Tưới cây tự động"];
+const LV=[
+{g:"Trời tối thì đèn sân tự bật sáng.",ev:"dark",s:"light",a:"lamp",sys:0,r:["Nếu trời tối thì bật đèn","Nếu trời sáng thì bật đèn","Nếu trời tối thì tắt đèn"],out:"Đèn sân bật sáng"},
+{g:"Phòng khách nóng trên 30 °C thì điều hoà tự bật.",ev:"hot",s:"temp",a:"ac",sys:2,r:["Nếu trên 30 °C thì bật điều hoà","Nếu dưới 20 °C thì bật điều hoà","Nếu trên 30 °C thì tắt điều hoà"],out:"Điều hoà thổi gió mát"},
+{g:"Bếp có khói thì chuông báo cháy kêu.",ev:"smoke",s:"smoke",a:"alarm",sys:1,r:["Nếu có khói thì bật chuông","Nếu có khói thì tắt chuông","Nếu không có khói thì bật chuông"],out:"Chuông kêu, gửi tin nhắn cho chủ nhà"},
+{g:"Có người lạ đứng ở cổng thì chuông báo động kêu.",ev:"stranger",s:"cam",a:"alarm",sys:1,r:["Nếu thấy người lạ thì bật chuông","Nếu thấy người nhà thì bật chuông","Nếu thấy người lạ thì mở khoá cửa"],out:"Chuông báo động kêu"},
+{g:"Đất trong vườn bị khô thì máy bơm tự tưới cây.",ev:"dry",s:"soil",a:"pump",sys:5,r:["Nếu đất khô thì bật máy bơm","Nếu đất ướt thì bật máy bơm","Nếu đất khô thì tắt máy bơm"],out:"Máy bơm tưới nước cho cây"},
+{g:"Mọi người ra khỏi phòng thì đèn trong phòng tự tắt.",ev:"leave",s:"motion",a:"light2",sys:3,r:["Nếu không còn ai thì tắt đèn","Nếu có người thì tắt đèn","Nếu không còn ai thì bật đèn"],out:"Đèn trong phòng tắt, đỡ tốn điện"},
+{g:"Chủ nhà đang ở cơ quan, bấm điện thoại để kéo rèm mở ra.",ev:"remote",s:"phone",a:"curtain",sys:0,r:["Nhận lệnh “mở rèm” thì chạy động cơ kéo rèm","Nhận lệnh “mở rèm” thì bật điều hoà","Trời sáng thì đóng rèm"],out:"Rèm mở ra, ánh sáng vào phòng"},
+{g:"Trời tối và có người đi vào sân thì đèn sân bật. Không có ai thì đèn tắt để tiết kiệm điện.",ev:"darkwalk",s:"motion",a:"lamp",sys:3,r:["Nếu tối và có người thì bật đèn","Nếu sáng và có người thì bật đèn","Nếu tối thì luôn bật đèn cả đêm"],out:"Đèn sân chỉ bật khi có người"}];
+/* cảm biến nào nhận biết được hiện tượng nào */
+const SENSE={dark:["light"],hot:["temp"],smoke:["smoke"],stranger:["cam","motion"],dry:["soil"],leave:["motion"],remote:["phone"],darkwalk:["motion"]};
+const EVN={dark:"Trời tối dần",hot:"Phòng nóng lên 33 °C",smoke:"Nồi bị cháy, bếp có khói",stranger:"Một người lạ đứng ở cổng",dry:"Nắng to, đất trong vườn khô",leave:"Cả nhà ra khỏi phòng",remote:"Chủ nhà bấm nút trên điện thoại",darkwalk:"Trời tối, một người đi vào sân"};
+let L=0,pick=[null,null,null,null],tries=0,stars=JSON.parse(localStorage.getItem("cn6-ntm")||"[]"),busy=false;
+let st={};const init=()=>LV[L].ev=="leave"?{light2:1}:{};
+function scene(){const s=st,dark=s.dark,sky=dark?"#1b2748":"#bfe6f5";const lit=k=>s.on==k;
+return `<defs><linearGradient id="gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff59d" stop-opacity=".8"/><stop offset="1" stop-color="#fff59d" stop-opacity="0"/></linearGradient></defs>
+<rect width="760" height="470" fill="${sky}" style="transition:fill 1s"/>${dark?'<circle cx="690" cy="54" r="22" fill="#f5f0c8"/><g fill="#fff">'+[[80,40],[200,70],[330,30],[520,50],[610,20]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="2"/>`).join("")+"</g>":'<circle cx="690" cy="58" r="30" fill="#ffb703"/>'}
+<rect y="390" width="760" height="80" fill="${s.dry?"#c9a45a":"#6fa36a"}"/>
+<path d="M150 150L410 40L670 150Z" fill="#ff6b57" stroke="#12303a" stroke-width="3"/><rect x="170" y="150" width="480" height="240" fill="${dark&&!s.light2?"#c9bfa6":"#fff6e0"}" stroke="#12303a" stroke-width="3"/>
+<path d="M300 150V390M540 150V390M170 270H300M540 270H650" stroke="#12303a" stroke-width="3"/>
+<text x="235" y="172" font-size="13" text-anchor="middle" fill="#5d7f88" font-weight="700">Phòng khách</text><text x="420" y="172" font-size="13" text-anchor="middle" fill="#5d7f88" font-weight="700">Bếp – phòng ăn</text><text x="595" y="172" font-size="13" text-anchor="middle" fill="#5d7f88" font-weight="700">Phòng ngủ</text>
+<circle cx="350" cy="205" r="9" fill="${s.light2?"#fff176":"#ddd"}" stroke="#12303a" stroke-width="2"/>${s.light2?'<circle cx="350" cy="230" r="46" fill="#fff59d" opacity=".35"/>':""}
+<rect x="205" y="225" width="90" height="26" rx="5" fill="#fff" stroke="#12303a" stroke-width="2"/><text x="250" y="243" font-size="12" text-anchor="middle" font-weight="700">${s.ac?"❄ BẬT":"TẮT"}</text>${s.ac?'<g stroke="#2196c9" stroke-width="4" fill="none"><path d="M215 258q8 12 0 24"><animate attributeName="opacity" values="1;.2;1" dur=".8s" repeatCount="indefinite"/></path><path d="M250 258q8 12 0 24"><animate attributeName="opacity" values=".2;1;.2" dur=".8s" repeatCount="indefinite"/></path><path d="M285 258q8 12 0 24"><animate attributeName="opacity" values="1;.2;1" dur=".8s" repeatCount="indefinite"/></path></g>':""}
+<rect x="190" y="320" width="90" height="34" rx="8" fill="#5b8e7d"/><rect x="182" y="306" width="16" height="56" rx="6" fill="#47725f"/>
+${s.hot?`<text x="240" y="300" font-size="26" text-anchor="middle" font-weight="800" fill="${s.ac?"#2196c9":"#d3204f"}">${s.ac?"26 °C":"33 °C"}</text>`:""}
+<rect x="370" y="300" width="80" height="40" fill="#8a5a33" stroke="#12303a" stroke-width="2"/><rect x="430" y="318" width="36" height="10" fill="#555"/>${s.smoke?'<g fill="#777" opacity=".8"><circle cx="440" cy="300" r="14"><animate attributeName="cy" values="300;270;300" dur="2s" repeatCount="indefinite"/></circle><circle cx="455" cy="272" r="18"/><circle cx="445" cy="243" r="22"/><circle cx="470" cy="215" r="16"/></g>':""}
+<circle cx="420" cy="225" r="10" fill="${s.alarm?"#e02d1b":"#bbb"}" stroke="#12303a" stroke-width="2">${s.alarm?'<animate attributeName="r" values="8;16;8" dur=".6s" repeatCount="indefinite"/>':""}</circle>${s.alarm?'<text x="420" y="270" text-anchor="middle" font-size="20" font-weight="800" fill="#e02d1b">REEENG!</text>':""}
+<rect x="395" y="340" width="40" height="50" fill="#8a5a33" stroke="#12303a" stroke-width="2"/><circle cx="428" cy="366" r="3" fill="#ffd54a"/>
+<rect x="560" y="200" width="70" height="55" fill="${dark?"#2b3a63":"#bfe6f5"}" stroke="#12303a" stroke-width="3"/><rect x="560" y="200" width="${s.curtain?10:35}" height="55" fill="#e57399" style="transition:width 1.2s"/><rect x="${s.curtain?620:595}" y="200" width="${s.curtain?10:35}" height="55" fill="#e57399" style="transition:all 1.2s"/>${s.curtain&&!dark?'<path d="M575 255l-25 70h110l-25-70z" fill="#fff59d" opacity=".4"/>':""}
+<rect x="560" y="320" width="70" height="40" rx="6" fill="#7aa0d8"/>
+${s.leave?"":'<g fill="#3b4a6b"><circle cx="330" cy="318" r="10"/><rect x="321" y="330" width="18" height="34" rx="6"/></g>'}
+<path d="M640 390V300" stroke="#12303a" stroke-width="6"/>${s.lamp?'<circle cx="640" cy="292" r="80" fill="#ffd54a" opacity=".35"/>':""}<circle cx="640" cy="292" r="14" fill="${s.lamp?"#fff176":"#e8e8e8"}" stroke="#12303a" stroke-width="3"/>
+<rect x="690" y="300" width="60" height="90" fill="none" stroke="#8a6d3b" stroke-width="5"/><path d="M690 330h60M690 360h60" stroke="#8a6d3b" stroke-width="3"/>
+${s.walker?'<g fill="#222"><circle cx="600" cy="352" r="11"/><path d="M588 366h24l5 26h-34z"/></g>':""}${s.stranger?'<g fill="#222"><circle cx="720" cy="290" r="13"/><path d="M704 306h32l6 60h-44z"/><path d="M712 286h16" stroke="#fff" stroke-width="3"/></g>':""}
+<g>${[[40,380],[90,380],[130,380]].map(([x,y])=>`<path d="M${x} ${y}q-12 -26 0 -40q12 14 0 40" fill="${s.dry&&!s.pump?"#b38b3a":"#3d9a4a"}"/>`).join("")}</g><rect x="20" y="340" width="28" height="22" rx="4" fill="#4d6a9a"/>${s.pump?'<g fill="#4db6e8">'+[0,1,2,3,4,5].map(i=>`<circle cx="${50+i*16}" cy="${330+(i%2)*8}" r="4"><animate attributeName="cy" values="${325+(i%2)*8};380" dur="${.6+i*.08}s" repeatCount="indefinite"/></circle>`).join("")+"</g>":""}
+${s.phone?'<g><rect x="30" y="40" width="70" height="120" rx="10" fill="#222"/><rect x="36" y="52" width="58" height="92" fill="#dff3ff"/><text x="65" y="92" font-size="12" text-anchor="middle" font-weight="700">MỞ</text><text x="65" y="108" font-size="12" text-anchor="middle" font-weight="700">RÈM</text><circle cx="65" cy="128" r="9" fill="#16a163"/><text x="65" y="185" font-size="13" text-anchor="middle" fill="'+(dark?"#fff":"#12303a")+'" font-weight="700">Ở cơ quan</text></g>':""}
+${s.msg?'<g><rect x="30" y="40" width="200" height="50" rx="10" fill="#fff" stroke="#12303a" stroke-width="2"/><text x="130" y="70" font-size="14" text-anchor="middle" font-weight="700">📱 Tin nhắn: Nhà có khói!</text></g>':""}
+${Object.entries(SEN).filter(([k])=>k!="phone").map(([k,[n,x,y]])=>`<g><rect x="${x-9}" y="${y-7}" width="18" height="14" rx="4" fill="${s.hit==k?"#ffd84a":"#1277c9"}" stroke="#fff" stroke-width="2"/><circle cx="${x}" cy="${y}" r="3" fill="#fff"/></g>`).join("")}<rect x="300" y="395" width="120" height="40" rx="8" fill="#1e2a4a"/><text x="360" y="420" font-size="13" text-anchor="middle" fill="#ffd84a" font-weight="700">BỘ ĐIỀU KHIỂN</text>
+${s.wires||""}${s.bubble?`<g><rect x="${s.bubble[1]}" y="${s.bubble[2]}" width="${Math.max(170,s.bubble[0].length*7.2)}" height="34" rx="10" fill="#fff" stroke="${s.bubble[3]}" stroke-width="3"/><text x="${s.bubble[1]+10}" y="${s.bubble[2]+22}" font-size="14" font-weight="700">${s.bubble[0]}</text></g>`:""}`}
+const draw=()=>$("#scene").innerHTML=scene();
+function opts(){const lv=LV[L];const so=["light","temp","smoke","cam","soil","motion","phone"],ao=["lamp","ac","alarm","pump","curtain","light2","door"];
+$("#o0").innerHTML=so.map(k=>`<button data-p="0" data-v="${k}">${SEN[k][0]}</button>`).join("");$("#o1").innerHTML=lv.r.map((x,i)=>[x,i]).sort(()=>Math.random()-.5).map(([x,i])=>`<button data-p="1" data-v="${i}">${x}</button>`).join("");$("#o2").innerHTML=ao.map(k=>`<button data-p="2" data-v="${k}">${ACT[k][0]}</button>`).join("");$("#o3").innerHTML=SYS.map((x,i)=>`<button data-p="3" data-v="${i}">${x}</button>`).join("")}
+function mark(){document.querySelectorAll("[data-p]").forEach(b=>b.classList.toggle("pk",pick[+b.dataset.p]==b.dataset.v))}
+function lvbar(){$("#lv").innerHTML=LV.map((_,i)=>`<button data-l="${i}" class="${i==L?"cur":""}">${i+1}<span class="st">${"★".repeat(stars[i]||0)||"·"}</span></button>`).join("");$("#sc").textContent="★ "+stars.reduce((a,b)=>a+(b||0),0)+" / "+LV.length*3}
+function setLog(i,t,c){const e=$("#l"+i);e.className=c||"";e.querySelector("span").textContent=t||""}
+function load(i){L=i;pick=[null,null,null,null];tries=0;busy=false;st=init();$("#goal").textContent="Nhiệm vụ "+(i+1)+": "+LV[i].g;opts();mark();lvbar();[0,1,2].forEach(k=>setLog(k,""));$("#res").innerHTML="";$("#next").disabled=!stars[i];draw()}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-p]");if(b&&!busy){pick[+b.dataset.p]=b.dataset.v;mark()}const l=e.target.closest("[data-l]");if(l&&!busy)load(+l.dataset.l)});
+/* dây tín hiệu: chấm sáng chạy theo đường */
+function wire(a,b,c){const[x1,y1]=a,[x2,y2]=b,my=Math.max(y1,y2)+30;return `M${x1} ${y1}C${x1} ${my} ${x2} ${my} ${x2} ${y2}`}
+async function pulse(a,b,c){const d=wire(a,b);{st.wires=`<path d="${d}" stroke="${c}" stroke-width="4" fill="none" stroke-dasharray="8 6"/><circle r="9" fill="${c}" stroke="#fff" stroke-width="3"><animateMotion dur=".9s" fill="freeze" path="${d}"/></circle>`;draw();await W(1000)}}
+const CTRL=[360,400];
+function evStart(ev){if(ev=="dark")st.dark=true;if(ev=="hot")st.hot=true;if(ev=="smoke")st.smoke=true;if(ev=="stranger")st.stranger=true;if(ev=="dry")st.dry=true;if(ev=="leave")st.leave=true;if(ev=="remote")st.phone=true;if(ev=="darkwalk"){st.dark=true;st.walker=true}}
+const pos=(t,k)=>k=="phone"?[100,100]:(t=="s"?SEN:ACT)[k].slice(1);
+async function run(){if(busy)return;if(pick.slice(0,3).some(x=>x==null)||pick[3]==null){$("#res").innerHTML='<span class="bad">Hãy chọn đủ 3 khâu và nhóm hệ thống trước khi chạy thử.</span>';return}
+busy=true;tries++;$("#run").disabled=true;const lv=LV[L],ev=lv.ev;st=init();[0,1,2].forEach(k=>setLog(k,""));$("#res").textContent="Đang chạy thử…";draw();await W(500);
+evStart(ev);st.bubble=[EVN[ev],230,10,"#b8570a"];draw();await W(1500);
+const S=pick[0],sOK=SENSE[ev].includes(S)&&(S==lv.s||ev=="stranger");const sp=pos("s",S);
+st.bubble=[SEN[S][0]+(sOK?": nhận ra rồi!":": không nhận ra gì…"),Math.min(560,Math.max(10,sp[0]-90)),Math.max(10,sp[1]-50),sOK?"#1277c9":"#d3204f"];draw();
+if(!sOK){setLog(0,SEN[S][0]+" không nhận biết được: "+EVN[ev].toLowerCase()+".","fail");return end(false,`<b>Sai ở khâu nhận lệnh.</b> ${SEN[S][0]} không nhận biết được hiện tượng này, nên tín hiệu không được gửi đi và ngôi nhà không làm gì cả.`)}
+st.hit=S;draw();setLog(0,SEN[S][0]+" nhận biết: "+EVN[ev].toLowerCase()+".","lit");await W(900);await pulse(sp,CTRL,"#1277c9");
+const r=+pick[1],rOK=r==0;const txt=lv.r[r];st.bubble=["Bộ điều khiển: "+txt,250,345,rOK?"#7b4fe0":"#d3204f"];draw();setLog(1,txt,rOK?"lit":"fail");await W(1700);
+if(!rOK){st.wires="";draw();return end(false,`<b>Sai ở khâu xử lí.</b> Với quy tắc “${txt}”, bộ điều khiển không ra lệnh đúng lúc cần, nên nhiệm vụ không hoàn thành. Đọc lại nhiệm vụ: khi nào thì phải làm gì?`)}
+const A=pick[2],ap=pos("a",A);await pulse(CTRL,ap,"#16803f");st.wires="";const aOK=A==lv.a;
+const fx={lamp:()=>st.lamp=1,ac:()=>st.ac=1,alarm:()=>{st.alarm=1;if(ev=="smoke")st.msg=1},pump:()=>st.pump=1,curtain:()=>st.curtain=1,light2:()=>st.light2=ev=="leave"?0:1,door:()=>st.door=1};
+fx[A]();
+st.bubble=[ACT[A][0]+(aOK?" hoạt động!":" hoạt động… nhưng sai thiết bị!"),Math.min(560,Math.max(10,ap[0]-90)),Math.max(10,ap[1]-60),aOK?"#16803f":"#d3204f"];if(ev=="smoke"&&aOK)st.bubble=null;draw();
+if(!aOK){setLog(2,ACT[A][0]+" hoạt động, nhưng nhiệm vụ cần thiết bị khác.","fail");return end(false,`<b>Sai ở khâu chấp hành.</b> Lệnh được gửi tới ${ACT[A][0].toLowerCase()}, nên thiết bị này hoạt động thay vì ${ACT[lv.a][0].toLowerCase()}.`)}
+setLog(2,lv.out+".","win");await W(400);
+const sysOK=+pick[3]==lv.sys;end(sysOK,sysOK?`<span class="ok">Thành công! Ngôi nhà đã tự làm đúng nhiệm vụ.</span> Đây là hệ thống <b>${SYS[lv.sys].toLowerCase()}</b>.`:`<b>Ngôi nhà chạy đúng</b>, nhưng chọn sai nhóm hệ thống. Nghĩ lại: hệ thống này giúp ích gì cho gia đình?`)}
+function end(ok,h){busy=false;$("#run").disabled=false;$("#res").innerHTML=(ok?"":'<span class="bad">✘ </span>')+h;
+if(ok){const s=tries==1?3:tries==2?2:1;stars[L]=Math.max(stars[L]||0,s);localStorage.setItem("cn6-ntm",JSON.stringify(stars));lvbar();$("#next").disabled=L>=LV.length-1;$("#res").innerHTML+=` <b>+${"★".repeat(s)}</b>`;if(stars.filter(Boolean).length==LV.length&&L==LV.length-1)$("#res").innerHTML+='<br><b class="ok">Em đã hoàn thành mọi màn chơi. Xứng danh kĩ sư nhà thông minh!</b>'}
+else $("#res").innerHTML+=' <span class="note">Sửa lựa chọn rồi bấm Chạy thử lại.</span>'}
+$("#run").onclick=run;$("#next").onclick=()=>load(Math.min(L+1,LV.length-1));load(0);
 </script></body></html>

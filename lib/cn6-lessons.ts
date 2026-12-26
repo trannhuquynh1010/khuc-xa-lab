@@ -8,11 +8,9 @@ export const cn6Topics = [
 
 /** Each lesson is a self-contained page in public/cong-nghe-6/<slug>.html. */
 export const cn6Lessons: Cn6Lesson[] = [
-  { slug: "khu-vuc-trong-nha", topic: "nha-o", week: "Tuần 1", symbol: "⌂", title: "Hoạt động và khu vực trong nhà", text: "Kéo mỗi hoạt động vào đúng khu vực trong nhà." },
-  { slug: "vat-lieu-xay-dung", topic: "nha-o", week: "Tuần 2", symbol: "▦", title: "Phân loại vật liệu xây dựng", text: "Vật liệu có sẵn trong tự nhiên hay do con người làm ra?" },
-  { slug: "cac-buoc-xay-nha", topic: "nha-o", week: "Tuần 2", symbol: "①", title: "Xếp công việc vào 3 bước xây nhà", text: "Mỗi công việc thuộc bước nào khi xây nhà?" },
-  { slug: "ngoi-nha-thong-minh", topic: "nha-o", week: "Tuần 3", symbol: "◉", title: "Ngôi nhà thông minh", text: "Đổi tình huống, quan sát nhận lệnh, xử lí, chấp hành." },
-  { slug: "bo-tri-ngoi-nha", topic: "nha-o", week: "Tuần 3", symbol: "▤", title: "Bố trí đồ đạc trong nhà", text: "Đổi kích thước ra số ô rồi kéo đồ đạc vào phòng." },
+  { slug: "xay-dung-nha-o", topic: "nha-o", week: "Tuần 2", symbol: "▦", title: "Thử thách kĩ sư xây dựng", text: "Vật liệu, công thức trộn vữa – bê tông, 3 bước xây nhà. Đúng hết được điểm cộng." },
+  { slug: "ngoi-nha-thong-minh", topic: "nha-o", week: "Tuần 3", symbol: "◉", title: "Kĩ sư nhà thông minh", text: "Lắp đủ 3 khâu rồi chạy thử: nhà làm đúng hay làm sai?" },
+  { slug: "bo-tri-ngoi-nha", topic: "nha-o", week: "Tuần 3", symbol: "▤", title: "Bố trí đồ đạc trong nhà", text: "Kéo đồ đạc vào phòng, đạt yêu cầu thì trang trí và xem nhà 3D." },
   { slug: "phan-loai-do-dung-dien", topic: "do-dung-dien", week: "Tuần 5", symbol: "⚡", title: "Phân loại đồ dùng điện", text: "Đồ dùng tạo ra nhiệt, chuyển động hay ánh sáng?" },
   { slug: "doc-nhan-do-dien", topic: "do-dung-dien", week: "Tuần 5", symbol: "W", title: "Đọc các con số trên nhãn", text: "Nhìn đơn vị để biết con số nói điều gì." },
   { slug: "tim-loi-an-toan-dien", topic: "do-dung-dien", week: "Tuần 6", symbol: "!", title: "Tìm 8 chỗ mất an toàn điện", text: "Bấm vào chỗ nguy hiểm rồi chọn cách làm đúng." },
