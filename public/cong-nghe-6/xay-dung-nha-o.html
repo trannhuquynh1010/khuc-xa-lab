@@ -29,11 +29,13 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px so
 /* thứ tự bước */
 .ord{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}.ord .slot{flex:1;min-width:150px;border:3px dashed #9fc3dd;border-radius:14px;padding:10px;text-align:center;min-height:62px;font-weight:700}.ord .slot.f{border-style:solid;background:#e3f6ea;border-color:#16a163}
 /* phiếu */
+#award{display:none;margin:0 0 14px;padding:14px 18px;border-radius:16px;font-size:1.15rem;font-weight:700;text-align:center}#award.wait{display:block;background:#e8f3ff;border:2px solid #9ccbf3;color:#0b4f8a}#award.got{display:block;background:#fff3c4;border:3px solid #ffc928;color:#7a4b00;font-size:1.35rem;animation:pop .5s}@keyframes pop{0%{transform:scale(.9)}60%{transform:scale(1.04)}100%{transform:scale(1)}}
 #cert{position:fixed;inset:0;background:rgba(10,30,60,.55);display:none;place-items:center;z-index:30}#cert.show{display:grid}#cert>div{background:#fff;border-radius:22px;padding:26px 30px;width:min(620px,92vw);text-align:center;border:8px solid #ffc928}#cert h2{font-size:1.8rem;margin:4px 0}#cert .big{font-size:3.6rem}#cert .code{font-family:Consolas,monospace;font-size:1.6rem;letter-spacing:.15em;background:#fff3c4;border-radius:10px;padding:6px 14px;display:inline-block;margin:6px 0}
 .cf{position:fixed;top:-20px;width:12px;height:18px;z-index:40;pointer-events:none;animation:fl 2.6s linear forwards}@keyframes fl{to{transform:translateY(110vh) rotate(700deg)}}@media(prefers-reduced-motion:reduce){.cf{display:none}.bad1{animation:none}#drum.spin{animation:none}}
 </style></head><body><main>
-<header><small>CÔNG NGHỆ 6 · TUẦN 2 · BÀI 2 XÂY DỰNG NHÀ Ở</small><h1>Thử thách kĩ sư xây dựng</h1><p>Làm lần lượt 4 mục. Đúng hết cả 4 mục mà không sai lần nào thì nhận phiếu điểm cộng.</p></header>
+<header><small>CÔNG NGHỆ 6 · TUẦN 2 · BÀI 2 XÂY DỰNG NHÀ Ở</small><h1>Thử thách kĩ sư xây dựng</h1><p>Làm lần lượt 4 mục. Kết quả gửi cho cô: bạn nào hoàn thành mà sai ít nhất sẽ được cô xem xét cộng điểm. Làm lại không xoá được lần sai trước đó, nên hãy suy nghĩ kĩ.</p></header>
 <div class="card" id="top"><div><label>Họ tên, lớp: <input id="nm" placeholder="Ví dụ: Nguyễn An – 6A" autocomplete="off"></label><div id="bar"><i></i></div><div class="note" id="pg"></div></div><div style="text-align:right"><div id="miss" class="z"></div><div class="note" id="turn"></div><button id="again" style="margin-top:6px">Làm lại từ đầu</button></div></div>
+<div id="award" role="status"></div>
 <div id="secs"></div></main>
 <div id="cert" role="dialog" aria-modal="true"><div id="cb"></div></div>
 <script>"use strict";const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
@@ -48,13 +50,14 @@ const ING={"Xi măng":"#8e959b","Cát":"#e8c675","Đá nhỏ":"#7d8187","Nước
 const REC=[
 {n:"Vữa xây dựng",need:["Xi măng","Cát","Nước"],col:"#a9a49a",ex:"<b>Cát + xi măng + nước → vữa xây dựng.</b>",use:"Vữa dùng để xây tường, trát tường."},
 {n:"Bê tông",need:["Đá nhỏ","Xi măng","Nước"],opt:["Cát"],col:"#9a9c9e",ex:"<b>Đá nhỏ + xi măng + nước → bê tông.</b> Thực tế người ta thường trộn thêm cát.",use:"Bê tông rất cứng, dùng làm móng, sàn, cột nhà."}];
+const CH="xay-dung-nha-o",rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);let run=rid(),signed=null,mine=null,sendT=0;
 let miss=0,turn=1,done=new Set(),opn=0,labSt=null,stepSt=null;
 const say=(el,t,k)=>{el.innerHTML=t;el.className="msg "+(k||"")};
 const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-function wrong(el){miss++;if(el){el.classList.add("bad1");setTimeout(()=>el.classList.remove("bad1"),700)}refresh()}
+function wrong(el){miss++;push();if(el){el.classList.add("bad1");setTimeout(()=>el.classList.remove("bad1"),700)}refresh()}
 function refresh(){$("#bar i").style.width=done.size/4*100+"%";$("#pg").textContent=`Đã xong ${done.size}/4 mục`;$("#miss").textContent=miss?`Sai ${miss} lần`:"Chưa sai lần nào ★";$("#miss").className=miss?"n":"z";$("#turn").textContent="Lượt làm thứ "+turn;
 SEC.forEach((s,i)=>{const e=$("#s"+i);e.classList.toggle("done",done.has(i));e.classList.toggle("open",opn==i);e.querySelector(".s").textContent=done.has(i)?"✔ Xong":"Chưa làm";e.querySelector(".sh").setAttribute("aria-expanded",opn==i)})}
-function finish(i){if(done.has(i))return;done.add(i);refresh();confetti(30);if(done.size==4)setTimeout(cert,900);else{const nx=SEC.findIndex((_,j)=>!done.has(j));setTimeout(()=>{opn=nx;refresh();$("#s"+nx).scrollIntoView({behavior:"smooth",block:"start"})},1400)}}
+function finish(i){if(done.has(i))return;done.add(i);push(done.size==4);refresh();confetti(30);if(done.size==4)setTimeout(cert,900);else{const nx=SEC.findIndex((_,j)=>!done.has(j));setTimeout(()=>{opn=nx;refresh();$("#s"+nx).scrollIntoView({behavior:"smooth",block:"start"})},1400)}}
 function confetti(n){for(let i=0;i<n;i++){const e=document.createElement("i");e.className="cf";e.style.cssText=`left:${Math.random()*100}vw;background:${["#ffc928","#ee3d74","#16a163","#1288db","#7b4fe0"][i%5]};animation-delay:${Math.random()*.8}s`;document.body.append(e);setTimeout(()=>e.remove(),3600)}}
 /* ---------- kéo thả dùng chung ---------- */
 function sortBox(host,S,onDone){host.innerHTML=`<div class="pool"></div><div class="bk" style="--n:${S.b.length}">${S.b.map((b,i)=>`<div class="b" data-b="${i}" style="border-color:${CO[i]}"><h3 style="background:${CO[i]}">${b}</h3></div>`).join("")}</div><div class="msg"></div>`;
@@ -96,12 +99,22 @@ function build(){$("#secs").innerHTML=SEC.map((s,i)=>`<section class="sec" id="s
 SEC.forEach((s,i)=>{const h=$("#b"+i),f=()=>finish(i);if(s.k=="sort"){h.innerHTML=`<p class="q">${s.q}</p><div></div>`;sortBox(h.lastChild,s,f)}else if(s.k=="lab")lab(h,f);else steps(h,s,f)});
 $$(".sh").forEach(b=>b.onclick=()=>{const i=+b.dataset.s;opn=opn==i?-1:i;refresh()});refresh()}
 let who="";fetch("/api/student-session",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{const s=j&&j.student;if(!s)return;who=s.name+" – "+s.className;$("#nm").value=who;$("#nm").readOnly=true;$("#nm").closest("label").innerHTML='Học sinh: <b>'+who.replace(/</g,"")+'</b>'}).catch(()=>{});
-function code(s){let h=7;for(const ch of s)h=(h*31+ch.charCodeAt(0))%1679616;return h.toString(36).toUpperCase().padStart(4,"0")}
-function cert(){const nm=who||($("#nm")?$("#nm").value.trim():""),d=new Date(),ds=d.toLocaleDateString("vi-VN")+" "+d.toLocaleTimeString("vi-VN",{hour:"2-digit",minute:"2-digit"});
-if(!miss){confetti(80);$("#cb").innerHTML=`<div class="big">★</div><h2>PHIẾU ĐIỂM CỘNG</h2><p style="font-size:1.25rem">${nm?`<b>${nm.replace(/</g,"")}</b>`:'<input id="nm2" placeholder="Nhập họ tên, lớp" style="font:inherit;padding:8px;border:2px solid #1277c9;border-radius:9px">'}</p><p>Hoàn thành 4 mục <b>không sai lần nào</b> · lượt ${turn}<br>${ds}</p><div class="code" id="cd">${code(nm+turn+d.toDateString())}</div><p class="note">Giơ màn hình này cho thầy/cô ghi điểm cộng.</p><button class="main" id="cl">Đóng</button>`;
-const n2=$("#nm2");if(n2)n2.oninput=()=>$("#cd").textContent=code(n2.value.trim()+turn+d.toDateString())}
-else $("#cb").innerHTML=`<div class="big">🏗️</div><h2>Hoàn thành!</h2><p style="font-size:1.2rem">Em đã xong cả 4 mục nhưng còn sai <b>${miss} lần</b>.<br>Muốn có điểm cộng, phải đúng hết mà không sai lần nào.</p><button class="main" id="rs">Làm lại từ đầu</button> <button id="cl">Đóng</button>`;
-$("#cert").className="show";$("#cl").onclick=()=>$("#cert").className="";const r=$("#rs");if(r)r.onclick=()=>{$("#cert").className="";reset()}}
-function reset(){turn++;miss=0;done.clear();opn=0;build();scrollTo({top:0,behavior:"smooth"})}
+function push(now){if(signed===false)return;clearTimeout(sendT);sendT=setTimeout(send,now?0:900)}
+function send(){return fetch("/api/cn6-challenge",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({challenge:CH,run,done:done.size,misses:miss})}).then(r=>{if(r.status==401){signed=false;return null}return r.ok?r.json():null}).then(j=>{if(j){signed=true;show(j)}return j}).catch(()=>null)}
+function poll(){fetch("/api/cn6-challenge?challenge="+CH,{cache:"no-store"}).then(r=>{if(r.status==401){signed=false;return null}return r.ok?r.json():null}).then(j=>{if(j){signed=true;show(j)}}).catch(()=>{})}
+function show(j){const had=mine&&mine.bonus;mine=j;const a=$("#award"),s=j.summary;
+if(j.bonus){a.className="got";a.innerHTML="🎉 Em đã được cô cộng <b>+"+j.bonus.delta+" điểm tích cực</b> cho thử thách này!";if(!had)confetti(80)}
+else if(s&&s.completed){a.className="wait";a.innerHTML="✓ Em đã hoàn thành thử thách, sai <b>"+s.misses+"</b> lần. Kết quả đã gửi cho cô. Cô sẽ xem kết quả cả lớp rồi quyết định cộng điểm."}
+else{a.className="";a.innerHTML=""}}
+poll();setInterval(()=>{if(signed&&mine&&mine.summary&&mine.summary.completed&&!mine.bonus)poll()},10000);
+function cert(){const nm=who||($("#nm")?$("#nm").value.trim():""),d=new Date(),ds=d.toLocaleDateString("vi-VN")+" "+d.toLocaleTimeString("vi-VN",{hour:"2-digit",minute:"2-digit"});confetti(60);
+const body=r=>{const first=r&&r.summary&&r.summary.completed,fm=first?r.summary.misses:miss,again=first&&r.summary.finishedAt&&Date.now()-Date.parse(r.summary.finishedAt)>60000;
+$("#cb").innerHTML=`<div class="big">🏗️</div><h2>Hoàn thành thử thách!</h2>${nm?`<p style="font-size:1.2rem"><b>${nm.replace(/</g,"")}</b></p>`:""}<p style="font-size:1.2rem">Lượt này em xong cả 4 mục, sai <b>${miss}</b> lần.</p>`+
+(r?`<p>✓ Kết quả đã gửi cho cô.${again?`<br>Cô xếp hạng theo lần hoàn thành đầu tiên của em (sai ${fm} lần).`:""}</p><p class="note">Cô sẽ xem kết quả cả lớp rồi quyết định cộng điểm. Khi được cộng, trang này sẽ báo cho em.</p>`
+:`<p>Em chưa đăng nhập nên kết quả chưa gửi được cho cô.<br>${ds}</p><p class="note">Giơ màn hình này cho thầy/cô xem.</p>`)+`<button class="main" id="cl">Đóng</button>`;
+$("#cl").onclick=()=>$("#cert").className=""};
+$("#cb").innerHTML='<div class="big">🏗️</div><h2>Hoàn thành thử thách!</h2><p>Đang gửi kết quả…</p>';$("#cert").className="show";
+clearTimeout(sendT);(signed===false?Promise.resolve(null):send()).then(body)}
+function reset(){turn++;run=rid();miss=0;done.clear();opn=0;build();scrollTo({top:0,behavior:"smooth"})}
 $("#again").onclick=()=>{if(done.size||miss)reset()};build();
 </script></body></html>

@@ -23,3 +23,8 @@
 .tl-toggle:disabled { opacity: .6; cursor: wait; }
 .tl-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .tl-status { display: flex; align-items: center; gap: 12px; }
+
+/* Thử thách Công nghệ 6: bảng kết quả, nút cộng điểm */
+.cn6c-zero { color: #16803f; }
+.cn6c-bonus { white-space: nowrap; }
+.ck-btn.cn6c-plus { padding: 4px 12px; min-width: 44px; font-weight: 800; }

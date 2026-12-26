@@ -5,6 +5,8 @@ import { isTeacherAuthenticated } from "@/lib/auth";
 import { getLesson, lessons, SITE_ORIGIN, teacherLessonHref } from "@/lib/lessons";
 import { subjects } from "@/lib/subjects";
 import CheckDashboard from "@/app/cong-nghe-8/giao-vien/CheckDashboard";
+import Cn6ChallengeDashboard from "../../Cn6ChallengeDashboard";
+import { isCn6Challenge } from "@/lib/cn6-challenges";
 import CopyLink from "../../bai-hoc/CopyLink";
 import LessonToggle from "../../LessonToggle";
 import { isLessonOpen } from "@/lib/lesson-settings";
@@ -29,6 +31,7 @@ export default async function LessonDetail({ params }: { params: Promise<{ key: 
   const subject = subjects.find((item) => item.key === lesson.subject)!;
   const open = await isLessonOpen(lesson.key, true);
   const checkModule = lesson.key.startsWith("cn8-") && lesson.scored ? lesson.key.slice(4) : null;
+  const challenge = lesson.key.startsWith("cn6-") ? lesson.key.slice(4) : null;
   return (
     <main className="teacher-shell">
       <nav className="tl-crumbs" aria-label="Đường dẫn"><Link href="/giao-vien">Bảng điều khiển</Link><span aria-hidden="true">›</span><Link href={`/giao-vien/mon/${subject.key}`}>{subject.label}</Link><span aria-hidden="true">›</span><strong>{lesson.title}</strong></nav>
@@ -45,6 +48,11 @@ export default async function LessonDetail({ params }: { params: Promise<{ key: 
         <>
           <p className="tl-muted tl-note">Bảng dưới là kết quả học sinh làm khi đăng nhập trên web. Kết quả làm trong Canvas xem ở sổ điểm Canvas.</p>
           <CheckDashboard initialModule={checkModule} />
+        </>
+      ) : isCn6Challenge(challenge) ? (
+        <>
+          <p className="tl-muted tl-note">Kết quả của học sinh đăng nhập trên web, cập nhật mỗi 5 giây. Cô xem rồi bấm cộng điểm cho những em làm tốt.</p>
+          <Cn6ChallengeDashboard challenge={challenge} />
         </>
       ) : (
         <iframe className="tl-preview" src={lesson.path} title={`Xem trước: ${lesson.title}`} />

@@ -8,7 +8,7 @@ export const cn6Topics = [
 
 /** Each lesson is a self-contained page in public/cong-nghe-6/<slug>.html. */
 export const cn6Lessons: Cn6Lesson[] = [
-  { slug: "xay-dung-nha-o", topic: "nha-o", week: "Tuần 2", symbol: "▦", title: "Thử thách kĩ sư xây dựng", text: "Vật liệu, công thức trộn vữa – bê tông, 3 bước xây nhà. Đúng hết được điểm cộng." },
+  { slug: "xay-dung-nha-o", topic: "nha-o", week: "Tuần 2", symbol: "▦", title: "Thử thách kĩ sư xây dựng", text: "Vật liệu, công thức trộn vữa – bê tông, 3 bước xây nhà. Ít sai nhất lớp có thể được cô cộng điểm." },
   { slug: "ngoi-nha-thong-minh", topic: "nha-o", week: "Tuần 3", symbol: "◉", title: "Kĩ sư nhà thông minh", text: "Lắp đủ 3 khâu rồi chạy thử: nhà làm đúng hay làm sai?" },
   { slug: "bo-tri-ngoi-nha", topic: "nha-o", week: "Tuần 3", symbol: "▤", title: "Bố trí đồ đạc trong nhà", text: "Kéo đồ đạc vào phòng, đạt yêu cầu thì trang trí và xem nhà 3D." },
   { slug: "phan-loai-do-dung-dien", topic: "do-dung-dien", week: "Tuần 5", symbol: "⚡", title: "Phân loại đồ dùng điện", text: "Đồ dùng tạo ra nhiệt, chuyển động hay ánh sáng?" },
